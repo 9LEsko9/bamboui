@@ -730,6 +730,7 @@ private:
 
 namespace detail {
 Frame& frame();
+Frame* current_frame();
 void set_frame(Frame* f);
 } // namespace detail
 

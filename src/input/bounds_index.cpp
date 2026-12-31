@@ -68,10 +68,12 @@ Rect subtree_bounds(const Frame& frame, NodeId id, std::vector<Rect>& out,
 } // namespace
 
 void BoundsIndex::ensure(const Frame& frame) {
-    if (m_generation == frame.generation() && m_layout_epoch == frame.layout_epoch() &&
+    if (m_frame == &frame && m_generation == frame.generation() &&
+        m_layout_epoch == frame.layout_epoch() &&
         m_node_count == frame.node_count()) {
         return;
     }
+    m_frame = &frame;
     m_generation = frame.generation();
     m_layout_epoch = frame.layout_epoch();
     m_node_count = frame.node_count();

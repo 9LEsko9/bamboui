@@ -31,8 +31,8 @@ namespace bamboo::input {
 
 namespace {
 
-// One index per process: the frame it describes is checked on every query by
-// generation, layout epoch and node count.
+// One index per process: the frame object and its geometry epochs are checked
+// on every query.
 BoundsIndex& bounds_index() {
     static BoundsIndex index;
     return index;
@@ -78,14 +78,22 @@ bool reachable(const Frame& frame, NodeId child, bool contains, float x, float y
     return bounds_index().absolute_contains(child, x, y);
 }
 
-// Nearest ancestor-or-self with a paint index, matching how the renderer
-// assigns a whole subtree to a layer.
+// Effective paint layer, matching the renderer's nested stacking-context rule.
 int effective_layer(const Frame& frame, NodeId id) {
+    std::vector<NodeId> path;
     for (NodeId cur = id; cur != kInvalidNode; cur = frame.node(cur).parent) {
-        const int index = frame.node(cur).style.index;
-        if (index != 0) return index;
+        path.push_back(cur);
     }
-    return 0;
+    int layer = 0;
+    bool layered = false;
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        const int index = frame.node(*it).style.index;
+        if (index != 0 && (!layered || index >= layer)) {
+            layer = index;
+            layered = true;
+        }
+    }
+    return layer;
 }
 
 // True if any node assigned to `layer` contains (x,y). Used to block input
@@ -107,7 +115,7 @@ bool layer_contains_point(const Frame& frame, int layer, float x, float y) {
 std::vector<int> layers_desc(const Frame& frame) {
     std::vector<int> out{0};
     for (NodeId id = 0; id < frame.node_count(); ++id) {
-        const int index = frame.node(id).style.index;
+        const int index = effective_layer(frame, id);
         if (index != 0 && std::find(out.begin(), out.end(), index) == out.end()) {
             out.push_back(index);
         }
@@ -133,17 +141,22 @@ NodeId hit_test_recursive(const Frame& frame, NodeId id, float x, float y, int l
     return id;
 }
 
-const LinkRegion* link_recursive(const Frame& frame, NodeId id, float x, float y) {
+const LinkRegion* link_recursive(const Frame& frame, NodeId id, float x, float y,
+                                 int layer) {
+    bounds_index().ensure(frame);
     const Node& node = frame.node(id);
     if (node.inspector_chrome) return nullptr;
-    if (!node.rect.contains(x, y) && id != frame.root()) return nullptr;
+    if (!node.rect.contains(x, y) && id != frame.root() &&
+        !bounds_index().absolute_contains(id, x, y)) {
+        return nullptr;
+    }
 
     if (const LinkRegion* hit = find_first<const LinkRegion*>(
             frame, node, nullptr,
-            [&](NodeId child) { return link_recursive(frame, child, x, y); })) {
+            [&](NodeId child) { return link_recursive(frame, child, x, y, layer); })) {
         return hit;
     }
-    if (!node.pointer_events_none) {
+    if (!node.pointer_events_none && effective_layer(frame, id) == layer) {
         for (auto it = node.links.rbegin(); it != node.links.rend(); ++it) {
             if (it->rect.contains(x, y)) return &*it;
         }
@@ -545,16 +558,15 @@ NodeId hit_test(const Frame& frame, float x, float y) {
 
 const LinkRegion* link_at(const Frame& frame, float x, float y) {
     if (frame.root() == kInvalidNode) return nullptr;
-    // Top-down: an overlay covering the point owns the link (or blocks).
+    // Top-down: try the layer first, then block lower layers when it covers
+    // the point, matching the other layer-aware input queries.
     for (const int layer : layers_desc(frame)) {
-        if (layer_contains_point(frame, layer, x, y)) {
-            // Try to find a link within this layer's subtree.
-            // link_recursive is not layer-filtered, so just return its result
-            // if the point is in this layer; otherwise block.
-            return link_recursive(frame, frame.root(), x, y);
+        if (const LinkRegion* link = link_recursive(frame, frame.root(), x, y, layer)) {
+            return link;
         }
+        if (layer != 0 && layer_contains_point(frame, layer, x, y)) return nullptr;
     }
-    return link_recursive(frame, frame.root(), x, y);
+    return nullptr;
 }
 
 NodeId text_at(const Frame& frame, float x, float y) {

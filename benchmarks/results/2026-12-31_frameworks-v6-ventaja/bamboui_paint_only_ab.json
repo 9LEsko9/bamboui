@@ -1,0 +1,63 @@
+{
+  "display": ":1",
+  "sample_seconds": 5.0,
+  "settle_seconds": 3.0,
+  "runs": {
+    "random_auto": [
+      {
+        "cpu_percent": 11.6,
+        "rss_mib": 46.08,
+        "pss_mib": 32.27,
+        "spawn_to_visible_ms": 386.715
+      },
+      {
+        "cpu_percent": 12.6,
+        "rss_mib": 45.98,
+        "pss_mib": 32.2,
+        "spawn_to_visible_ms": 349.103
+      }
+    ],
+    "random_paint_only": [
+      {
+        "cpu_percent": 9.6,
+        "rss_mib": 45.39,
+        "pss_mib": 31.59,
+        "spawn_to_visible_ms": 353.892
+      },
+      {
+        "cpu_percent": 10.0,
+        "rss_mib": 45.39,
+        "pss_mib": 31.59,
+        "spawn_to_visible_ms": 368.942
+      }
+    ],
+    "deep_auto": [
+      {
+        "cpu_percent": 10.4,
+        "rss_mib": 49.49,
+        "pss_mib": 35.69,
+        "spawn_to_visible_ms": 447.322
+      },
+      {
+        "cpu_percent": 9.6,
+        "rss_mib": 49.43,
+        "pss_mib": 35.61,
+        "spawn_to_visible_ms": 351.389
+      }
+    ],
+    "deep_paint_only": [
+      {
+        "cpu_percent": 9.6,
+        "rss_mib": 49.14,
+        "pss_mib": 35.34,
+        "spawn_to_visible_ms": 590.93
+      },
+      {
+        "cpu_percent": 10.8,
+        "rss_mib": 48.95,
+        "pss_mib": 35.14,
+        "spawn_to_visible_ms": 329.993
+      }
+    ]
+  }
+}

@@ -143,7 +143,8 @@ int main() {
 | [BamboUI vs iced](benchmarks/vs/iced/iced.md) | Measured comparison with identical apps: startup, idle and 60 Hz CPU, RSS/PSS, and full RAM breakdown. |
 | [BamboUI v4: three modes and scenes](benchmarks/v4-modos.md) | Automatic default (headline), manual static paint-only (advanced), and legacy rebuild (control/fallback): per-scene numbers and comparison limits. |
 | [BamboUI vs Rune](benchmarks/vs/rune/rune.md) | Measured comparison with identical apps: startup, idle and 60 Hz CPU, RSS/PSS, and full RAM breakdown. |
-| [Benchmarks v5 (December 2026): six frameworks](benchmarks/v5-2026-12.md) | Consolidated run with BamboUI, egui, iced, Rune, GPUI and Freya on the dashboard and deep-tree scenes. |
+| [Benchmarks v5 (December 2026): six frameworks](benchmarks/v5-2026-12.md) | Sin ventaja baseline run with BamboUI, egui, iced, Rune, GPUI and Freya on the dashboard and deep-tree scenes. |
+| [Benchmarks v6 (December 2026): six frameworks, Con ventaja](benchmarks/v6-2026-12-31-ventaja.md) | Con ventaja run with optimized per-framework update paths on the fixed-layout dashboard and deep-tree scenes. |
 | [BamboUI vs Freya (dashboard)](benchmarks/vs/freya/freya.md) | December 2026 identical-scene comparison with Freya (Skia): startup, CPU, RSS/PSS and trace. |
 | [BamboUI vs Freya (deep tree)](benchmarks/vs/freya/freya_deep.md) | Freya deep-tree comparison with the same 383-element scene. |
 

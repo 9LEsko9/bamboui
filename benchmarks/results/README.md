@@ -7,5 +7,8 @@
 - [`2026-12-19_frameworks`](2026-12-19_frameworks/README.md) — recovered
   automatic-retained v4 JSON files from the framework comparison work.
 - [`2026-12-31_frameworks-v5`](2026-12-31_frameworks-v5/README.md) — six-framework
-  run (BamboUI, egui, iced, Rune, GPUI, Freya) on random + deep-tree scenes
-  with raw JSON, manifest and summary tables.
+  **Sin ventaja** baseline run (BamboUI, egui, iced, Rune, GPUI, Freya) on
+  random + deep-tree scenes with raw JSON, manifest and summary tables.
+- [`2026-12-31_frameworks-v6-ventaja`](2026-12-31_frameworks-v6-ventaja/README.md) —
+  six-framework **Con ventaja** optimized run on the same fixed-layout scenes
+  with raw JSON, manifest, summary tables and BamboUI paint-only A/B.

@@ -1,0 +1,208 @@
+{
+  "started": "2026-12-31T14:58:00",
+  "display": ":1",
+  "root_layout": "sibling framework checkouts (<root>/<framework>)",
+  "frameworks": [
+    "egui",
+    "iced",
+    "rune",
+    "gpui",
+    "freya"
+  ],
+  "scenes": [
+    "random",
+    "deep"
+  ],
+  "bamboui_commit": "106984dbd7f3384059d444152693dc56aadab32c",
+  "framework_commits": {
+    "egui": "74e4dac7ac472446af76e8e6ec85581bb777fdfb",
+    "iced": "1778a675d3183f40c2e7cc2ab3234fe03cdba734",
+    "rune": "9c66617ae5b17c481f9f374af51a103c365e9f21",
+    "gpui": "edf25d5cdbacf1faa3eaf9cd4923fc40fde7d798",
+    "freya": "0ee44e37477b1d6198cfeb8ae074bd44dfa9fdf7"
+  },
+  "runs": [
+    {
+      "framework": "egui",
+      "scene": "random",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "egui",
+        "--scene",
+        "random",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "egui_random_results.json",
+      "log_dir": "build/bench/frameworks/logs/egui_random",
+      "status": "ok",
+      "seconds": 101.0,
+      "exit_code": 0
+    },
+    {
+      "framework": "iced",
+      "scene": "random",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "iced",
+        "--scene",
+        "random",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "iced_random_results.json",
+      "log_dir": "build/bench/frameworks/logs/iced_random",
+      "status": "ok",
+      "seconds": 100.2,
+      "exit_code": 0
+    },
+    {
+      "framework": "rune",
+      "scene": "random",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "rune",
+        "--scene",
+        "random",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "rune_random_results.json",
+      "log_dir": "build/bench/frameworks/logs/rune_random",
+      "status": "ok",
+      "seconds": 99.8,
+      "exit_code": 0
+    },
+    {
+      "framework": "gpui",
+      "scene": "random",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "gpui",
+        "--scene",
+        "random",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "gpui_random_results.json",
+      "log_dir": "build/bench/frameworks/logs/gpui_random",
+      "status": "ok",
+      "seconds": 102.8,
+      "exit_code": 0
+    },
+    {
+      "framework": "freya",
+      "scene": "random",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "freya",
+        "--scene",
+        "random",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "freya_random_results.json",
+      "log_dir": "build/bench/frameworks/logs/freya_random",
+      "status": "ok",
+      "seconds": 101.6,
+      "exit_code": 0
+    },
+    {
+      "framework": "egui",
+      "scene": "deep",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "egui",
+        "--scene",
+        "deep",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "egui_deep_results.json",
+      "log_dir": "build/bench/frameworks/logs/egui_deep",
+      "status": "ok",
+      "seconds": 101.7,
+      "exit_code": 0
+    },
+    {
+      "framework": "iced",
+      "scene": "deep",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "iced",
+        "--scene",
+        "deep",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "iced_deep_results.json",
+      "log_dir": "build/bench/frameworks/logs/iced_deep",
+      "status": "ok",
+      "seconds": 103.2,
+      "exit_code": 0
+    },
+    {
+      "framework": "rune",
+      "scene": "deep",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "rune",
+        "--scene",
+        "deep",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "rune_deep_results.json",
+      "log_dir": "build/bench/frameworks/logs/rune_deep",
+      "status": "ok",
+      "seconds": 99.8,
+      "exit_code": 0
+    },
+    {
+      "framework": "gpui",
+      "scene": "deep",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "gpui",
+        "--scene",
+        "deep",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "gpui_deep_results.json",
+      "log_dir": "build/bench/frameworks/logs/gpui_deep",
+      "status": "ok",
+      "seconds": 103.3,
+      "exit_code": 0
+    },
+    {
+      "framework": "freya",
+      "scene": "deep",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "freya",
+        "--scene",
+        "deep",
+        "--startup-runs",
+        "5"
+      ],
+      "output": "freya_deep_results.json",
+      "log_dir": "build/bench/frameworks/logs/freya_deep",
+      "status": "ok",
+      "seconds": 101.9,
+      "exit_code": 0
+    }
+  ],
+  "finished": "2026-12-31T15:14:55",
+  "failures": 0
+}

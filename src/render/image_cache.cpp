@@ -65,16 +65,74 @@ struct ImageData {
 
 namespace {
 
+constexpr std::streamoff kMaxImageFileBytes = 16ll * 1024ll * 1024ll;
+constexpr uint64_t kMaxDecodedPixels = 64ull * 1024ull * 1024ull;
+
 bool read_file(std::string_view path, std::vector<uint8_t>& out) {
     std::ifstream file(std::string(path), std::ios::binary);
     if (!file) return false;
     file.seekg(0, std::ios::end);
     const std::streamoff size = file.tellg();
-    if (size <= 0) return false;
+    if (size <= 0 || size > kMaxImageFileBytes) return false;
     file.seekg(0, std::ios::beg);
     out.resize(std::size_t(size));
     file.read(reinterpret_cast<char*>(out.data()), size);
     return bool(file);
+}
+
+bool gif_within_budget(const std::vector<uint8_t>& bytes) {
+    if (bytes.size() < 13 ||
+        std::memcmp(bytes.data(), "GIF", 3) != 0) return false;
+    const uint32_t width = uint32_t(bytes[6]) | (uint32_t(bytes[7]) << 8);
+    const uint32_t height = uint32_t(bytes[8]) | (uint32_t(bytes[9]) << 8);
+    const uint64_t pixels = uint64_t(width) * uint64_t(height);
+    if (pixels == 0 || pixels > kMaxDecodedPixels) return false;
+    size_t at = 13;
+    const auto skip_subblocks = [&]() {
+        while (at < bytes.size()) {
+            const size_t size = bytes[at++];
+            if (size == 0) return true;
+            if (size > bytes.size() - at) return false;
+            at += size;
+        }
+        return false;
+    };
+    const auto skip_table = [&](uint8_t packed) {
+        if ((packed & 0x80u) == 0) return true;
+        const size_t entries = size_t(2u) << (packed & 0x07u);
+        const size_t bytes_needed = entries * 3u;
+        if (bytes_needed > bytes.size() - at) return false;
+        at += bytes_needed;
+        return true;
+    };
+    if (!skip_table(bytes[10])) return false;
+
+    uint64_t frames = 0;
+    while (at < bytes.size()) {
+        const uint8_t block = bytes[at++];
+        if (block == 0x3b) return frames != 0 && frames <= kMaxDecodedPixels / pixels;
+        if (block == 0x2c) {
+            if (bytes.size() - at < 9) return false;
+            const uint8_t packed = bytes[at + 8];
+            at += 9;
+            if (!skip_table(packed) || at >= bytes.size()) return false;
+            ++frames;
+            if (frames > kMaxDecodedPixels / pixels) return false;
+            ++at; // LZW minimum code size
+            if (!skip_subblocks()) return false;
+            continue;
+        }
+        if (block != 0x21 || at >= bytes.size()) return false;
+        const uint8_t label = bytes[at++];
+        if (label == 0x01) {
+            if (at >= bytes.size()) return false;
+            const size_t plain_text_size = bytes[at++];
+            if (plain_text_size > bytes.size() - at) return false;
+            at += plain_text_size;
+        }
+        if (!skip_subblocks()) return false;
+    }
+    return false;
 }
 
 bool decode_stb(std::string_view path, ImageData& out) {
@@ -97,6 +155,7 @@ bool decode_stb(std::string_view path, ImageData& out) {
 bool decode_gif(std::string_view path, ImageData& out) {
     std::vector<uint8_t> bytes;
     if (!read_file(path, bytes)) return false;
+    if (!gif_within_budget(bytes)) return false;
 
     int* delays = nullptr;
     int width = 0, height = 0, frame_count = 0, channels = 0;
@@ -175,6 +234,13 @@ bool decode_tiff(std::string_view path, ImageData& out) {
 #endif
 
 bool decode_image(std::string_view path, ImageData& out) {
+    // Probe dimensions before any decoder can allocate the full RGBA image.
+    const ImageInfo info = image_info(path);
+    if (info.width <= 0 || info.height <= 0 ||
+        uint64_t(info.width) * uint64_t(info.height) > kMaxDecodedPixels) {
+        return false;
+    }
+
     // Animated GIFs need the multi-frame entry point; plain stbi_load would
     // silently keep only the first frame.
     if ((path.ends_with(".gif") || path.ends_with(".GIF")) && decode_gif(path, out)) {

@@ -82,6 +82,9 @@ FetchContent_Declare(bamboo_glfw
     PATCH_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/PatchGlfw.cmake"
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(bamboo_glfw)
+# BamboUI does not use joystick/gamepad APIs; keep the Linux /dev/input
+# enumeration and inotify code out of the library.
+target_compile_definitions(glfw PRIVATE BAMBOO_NO_GLFW_JOYSTICK=1)
 if(GLFW_BUILD_WAYLAND)
     # Interactive move/resize needs GLFW's private Wayland state.
     target_sources(glfw PRIVATE

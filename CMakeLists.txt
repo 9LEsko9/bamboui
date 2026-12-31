@@ -179,6 +179,28 @@ endif()
 if(NOT EXISTS "${BAMBOO_TINT}")
     message(FATAL_ERROR "Tint not found: ${BAMBOO_TINT}. Set BAMBOO_DAWN_ROOT or install host tint.")
 endif()
+execute_process(
+    COMMAND "${BAMBOO_TINT}" --help
+    RESULT_VARIABLE _bamboo_tint_help_result
+    OUTPUT_VARIABLE _bamboo_tint_help_stdout
+    ERROR_VARIABLE _bamboo_tint_help_stderr)
+string(TOLOWER "${_bamboo_tint_help_stdout}\n${_bamboo_tint_help_stderr}" _bamboo_tint_help)
+string(REGEX MATCH "(^|\n)--format[^\n]*" _bamboo_tint_format_line
+       "${_bamboo_tint_help}")
+if(_bamboo_tint_format_line MATCHES "<[^>]*(<|\\|)(spirv|spir-v)(\\||>)")
+    set(_bamboo_tint_spirv_format ON)
+else()
+    set(_bamboo_tint_spirv_format OFF)
+endif()
+if(_bamboo_tint_help_result EQUAL 0 AND
+   _bamboo_tint_spirv_format)
+    set(BAMBOO_TINT_SUPPORTS_SPIRV ON)
+    message(STATUS "Tint SPIR-V writer available: ${BAMBOO_TINT}")
+else()
+    set(BAMBOO_TINT_SUPPORTS_SPIRV OFF)
+    message(WARNING
+        "Tint SPIR-V writer unavailable: ${BAMBOO_TINT}; using tracked generated/spirv blobs")
+endif()
 find_program(BAMBOO_SPIRV_OPT NAMES spirv-opt)
 set(BAMBOO_SPIRV_DIR "${BAMBOO_GENERATED_DIR}/spirv")
 set(BAMBOO_SPIRV_HEADER "${BAMBOO_GENERATED_DIR}/bamboo_shaders_spirv.hpp")
@@ -193,25 +215,47 @@ foreach(shader rect text image tri)
         endif()
         set(raw "${BAMBOO_SPIRV_DIR}/${shader}_${stage}.raw.spv")
         set(spv "${BAMBOO_SPIRV_DIR}/${shader}_${stage}.spv")
-        add_custom_command(
-            OUTPUT "${raw}"
-            COMMAND "${BAMBOO_TINT}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}.wgsl"
-                    --format spirv --entry-point "${entry}" -o "${raw}"
-            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}.wgsl" "${BAMBOO_TINT}"
-            COMMENT "Tint: ${shader}.wgsl (${entry}) -> SPIR-V"
-            VERBATIM)
-        if(BAMBOO_SPIRV_OPT)
+        if(BAMBOO_TINT_SUPPORTS_SPIRV)
+            add_custom_command(
+                OUTPUT "${raw}"
+                COMMAND "${BAMBOO_TINT}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}.wgsl"
+                        --format spirv --entry-point "${entry}" -o "${raw}"
+                DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}.wgsl" "${BAMBOO_TINT}"
+                COMMENT "Tint: ${shader}.wgsl (${entry}) -> SPIR-V"
+                VERBATIM)
+        else()
+            set(tracked_raw "${CMAKE_CURRENT_SOURCE_DIR}/generated/spirv/${shader}_${stage}.raw.spv")
+            set(tracked_spv "${CMAKE_CURRENT_SOURCE_DIR}/generated/spirv/${shader}_${stage}.spv")
+            if(NOT EXISTS "${tracked_raw}" OR NOT EXISTS "${tracked_spv}")
+                message(FATAL_ERROR
+                    "Tracked SPIR-V fallback is missing ${tracked_raw} or ${tracked_spv}")
+            endif()
+            add_custom_command(
+                OUTPUT "${raw}"
+                COMMAND "${CMAKE_COMMAND}" -E copy "${tracked_raw}" "${raw}"
+                DEPENDS "${tracked_raw}"
+                COMMENT "Copy tracked SPIR-V: ${shader}_${stage}.raw.spv"
+                VERBATIM)
+        endif()
+        if(BAMBOO_TINT_SUPPORTS_SPIRV AND BAMBOO_SPIRV_OPT)
             add_custom_command(
                 OUTPUT "${spv}"
                 COMMAND "${BAMBOO_SPIRV_OPT}" -O "${raw}" -o "${spv}"
                 DEPENDS "${raw}" "${BAMBOO_SPIRV_OPT}"
                 COMMENT "spirv-opt: ${shader}_${stage}"
                 VERBATIM)
-        else()
+        elseif(BAMBOO_TINT_SUPPORTS_SPIRV)
             add_custom_command(
                 OUTPUT "${spv}"
                 COMMAND "${CMAKE_COMMAND}" -E copy "${raw}" "${spv}"
                 DEPENDS "${raw}"
+                VERBATIM)
+        else()
+            add_custom_command(
+                OUTPUT "${spv}"
+                COMMAND "${CMAKE_COMMAND}" -E copy "${tracked_spv}" "${spv}"
+                DEPENDS "${tracked_spv}"
+                COMMENT "Copy tracked SPIR-V: ${shader}_${stage}.spv"
                 VERBATIM)
         endif()
         list(APPEND BAMBOO_SPIRV_FILES "${spv}")

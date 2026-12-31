@@ -135,6 +135,40 @@ Pipeline PipelineCache::get_or_create(const PipelineDesc& desc) {
 
     auto handle = std::make_shared<detail::PipelineHandle>();
     handle->key = key;
+    out.handle_ = handle;
+    out.owner_ = owner_;
+
+    auto cache_result = [&] {
+        detail::PipelineCacheEntry entry;
+        entry.pipeline = out;
+        entry.key = key;
+        handle_->entries.emplace(key, std::move(entry));
+        handle_->insertion_order.push_back(key);
+
+        while (handle_->entries.size() > handle_->max_entries &&
+               handle_->insertion_order.size() > 1) {
+            if (handle_->insertion_head >= handle_->insertion_order.size()) {
+                handle_->insertion_order.clear();
+                handle_->insertion_head = 0;
+                for (const auto& [k, unused] : handle_->entries) {
+                    handle_->insertion_order.push_back(k);
+                }
+            }
+            const uint64_t oldest = handle_->insertion_order[handle_->insertion_head++];
+            auto it = handle_->entries.find(oldest);
+            if (it == handle_->entries.end()) continue;
+            if (oldest == key) break;
+            handle_->entries.erase(it);
+            ++handle_->evictions;
+        }
+        if (handle_->insertion_head > 256 &&
+            handle_->insertion_head * 2 > handle_->insertion_order.size()) {
+            handle_->insertion_order.erase(
+                handle_->insertion_order.begin(),
+                handle_->insertion_order.begin() + std::ptrdiff_t(handle_->insertion_head));
+            handle_->insertion_head = 0;
+        }
+    };
 
     const std::shared_ptr<detail::ShaderModuleHandle> shader =
         detail::Access::shader_handle(desc.shader);
@@ -146,13 +180,7 @@ Pipeline PipelineCache::get_or_create(const PipelineDesc& desc) {
         if (handle->diagnostics.empty()) handle->diagnostics = "gpu: invalid shader module";
         BAMBOO_ERROR("gpu: pipeline '%s' skipped: invalid shader (%s)",
                      desc.label.c_str(), handle->diagnostics.c_str());
-        out.handle_ = handle;
-        out.owner_ = owner_;
-        detail::PipelineCacheEntry entry;
-        entry.pipeline = out;
-        entry.key = key;
-        handle_->entries.emplace(key, std::move(entry));
-        handle_->insertion_order.push_back(key);
+        cache_result();
         return out;
     }
 
@@ -161,8 +189,7 @@ Pipeline PipelineCache::get_or_create(const PipelineDesc& desc) {
         handle->diagnostics = "gpu: pipeline supports at most 8 bind group layouts";
         handle->valid = false;
         ++handle_->failures;
-        out.handle_ = handle;
-        out.owner_ = owner_;
+        cache_result();
         return out;
     }
     for (size_t i = 0; i < desc.layouts.size(); ++i) {
@@ -177,8 +204,7 @@ Pipeline PipelineCache::get_or_create(const PipelineDesc& desc) {
         handle->diagnostics = "gpu: CreatePipelineLayout failed";
         handle->valid = false;
         ++handle_->failures;
-        out.handle_ = handle;
-        out.owner_ = owner_;
+        cache_result();
         return out;
     }
 
@@ -257,34 +283,7 @@ Pipeline PipelineCache::get_or_create(const PipelineDesc& desc) {
         handle->valid = true;
         handle->pipeline = pipeline;
     }
-    out.handle_ = handle;
-    out.owner_ = owner_;
-
-    detail::PipelineCacheEntry entry;
-    entry.pipeline = out;
-    entry.key = key;
-    handle_->entries.emplace(key, std::move(entry));
-    handle_->insertion_order.push_back(key);
-
-    while (handle_->entries.size() > handle_->max_entries && handle_->insertion_order.size() > 1) {
-        if (handle_->insertion_head >= handle_->insertion_order.size()) {
-            handle_->insertion_order.clear();
-            handle_->insertion_head = 0;
-            for (const auto& [k, unused] : handle_->entries) handle_->insertion_order.push_back(k);
-        }
-        const uint64_t oldest = handle_->insertion_order[handle_->insertion_head++];
-        auto it = handle_->entries.find(oldest);
-        if (it == handle_->entries.end()) continue;
-        if (oldest == key) break;
-        handle_->entries.erase(it);
-        ++handle_->evictions;
-    }
-    if (handle_->insertion_head > 256 && handle_->insertion_head * 2 > handle_->insertion_order.size()) {
-        handle_->insertion_order.erase(
-            handle_->insertion_order.begin(),
-            handle_->insertion_order.begin() + std::ptrdiff_t(handle_->insertion_head));
-        handle_->insertion_head = 0;
-    }
+    cache_result();
     return out;
 }
 

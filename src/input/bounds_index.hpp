@@ -38,6 +38,7 @@ public:
     [[nodiscard]] bool absolute_contains(NodeId id, float x, float y) const;
 
 private:
+    const Frame* m_frame = nullptr;
     uint32_t m_generation = 0xFFFFFFFFu;
     uint32_t m_layout_epoch = 0xFFFFFFFFu;
     uint32_t m_node_count = 0xFFFFFFFFu;

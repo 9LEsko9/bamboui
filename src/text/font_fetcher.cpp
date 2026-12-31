@@ -19,6 +19,7 @@
 #include <bamboo/core/log.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -29,7 +30,14 @@
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <vector>
+
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 #if defined(BAMBOO_HAVE_OPENSSL)
 #include <openssl/bio.h>
@@ -46,6 +54,10 @@ namespace {
 // woff2). This is the classic css2 compatibility behavior servers key on.
 constexpr const char* kFontUserAgent =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/534.30";
+
+constexpr size_t kMaxResponseBytes = 16 * 1024 * 1024;
+constexpr size_t kMaxHeaderBytes = 64 * 1024;
+constexpr size_t kMaxBodyBytes = 8 * 1024 * 1024;
 
 std::string trim(std::string_view s) {
     size_t a = 0;
@@ -71,6 +83,157 @@ uint64_t fnv1a(std::string_view text) {
         hash *= 0x100000001b3ull;
     }
     return hash;
+}
+
+bool parse_size(std::string_view text, int base, size_t& out) {
+    if (text.empty()) return false;
+    size_t value = 0;
+    for (const char c : text) {
+        unsigned digit = 0;
+        if (c >= '0' && c <= '9') {
+            digit = unsigned(c - '0');
+        } else if (base == 16 && c >= 'a' && c <= 'f') {
+            digit = unsigned(c - 'a') + 10;
+        } else if (base == 16 && c >= 'A' && c <= 'F') {
+            digit = unsigned(c - 'A') + 10;
+        } else {
+            return false;
+        }
+        if (digit >= unsigned(base) || value > (SIZE_MAX - digit) / size_t(base)) {
+            return false;
+        }
+        value = value * size_t(base) + digit;
+    }
+    out = value;
+    return true;
+}
+
+struct HttpResponseHeaders {
+    int status = 0;
+    bool chunked = false;
+    bool has_content_length = false;
+    size_t content_length = 0;
+    bool has_location = false;
+    std::string location;
+};
+
+bool parse_response_headers(std::string_view head, HttpResponseHeaders& out) {
+    const size_t first_end = head.find("\r\n");
+    const std::string_view status_line =
+        first_end == std::string_view::npos ? head : head.substr(0, first_end);
+    if (status_line.rfind("HTTP/", 0) != 0) return false;
+    const size_t status_at = status_line.find(' ');
+    if (status_at == std::string_view::npos || status_at + 4 > status_line.size()) {
+        return false;
+    }
+    size_t status = 0;
+    if (!parse_size(status_line.substr(status_at + 1, 3), 10, status) || status < 100 ||
+        status > 599 ||
+        (status_at + 4 < status_line.size() && status_line[status_at + 4] != ' ')) {
+        return false;
+    }
+    out.status = int(status);
+
+    size_t at = first_end == std::string_view::npos ? head.size() : first_end + 2;
+    while (at < head.size()) {
+        const size_t line_end = head.find("\r\n", at);
+        const size_t end = line_end == std::string_view::npos ? head.size() : line_end;
+        const size_t colon = head.find(':', at);
+        if (colon == std::string_view::npos || colon >= end || colon == at) return false;
+        std::string name = trim(head.substr(at, colon - at));
+        if (name.empty()) return false;
+        std::transform(name.begin(), name.end(), name.begin(),
+                       [](unsigned char c) { return char(std::tolower(c)); });
+        const std::string value = trim(head.substr(colon + 1, end - colon - 1));
+        if (name == "transfer-encoding") {
+            if (out.chunked || value.empty()) return false;
+            std::string lower = value;
+            std::transform(lower.begin(), lower.end(), lower.begin(),
+                           [](unsigned char c) { return char(std::tolower(c)); });
+            if (lower != "chunked") return false;
+            out.chunked = true;
+        } else if (name == "content-length") {
+            if (out.has_content_length || !parse_size(value, 10, out.content_length)) {
+                return false;
+            }
+            out.has_content_length = true;
+        } else if (name == "location") {
+            if (out.has_location) return false;
+            out.location = value;
+            out.has_location = true;
+        }
+        if (line_end == std::string_view::npos) break;
+        at = line_end + 2;
+    }
+    return true;
+}
+
+bool decode_chunked(std::string_view body, std::string& out) {
+    out.clear();
+    size_t at = 0;
+    while (at < body.size()) {
+        const size_t line_end = body.find("\r\n", at);
+        if (line_end == std::string_view::npos) return false;
+        std::string_view size_text = body.substr(at, line_end - at);
+        const size_t extension = size_text.find(';');
+        if (extension != std::string_view::npos) size_text = size_text.substr(0, extension);
+        const std::string trimmed_size = trim(size_text);
+        size_t chunk_size = 0;
+        if (!parse_size(trimmed_size, 16, chunk_size)) return false;
+        at = line_end + 2;
+        if (chunk_size == 0) {
+            while (true) {
+                const size_t trailer_end = body.find("\r\n", at);
+                if (trailer_end == std::string_view::npos) return false;
+                if (trailer_end == at) return at + 2 == body.size();
+                const size_t colon = body.find(':', at);
+                if (colon == std::string_view::npos || colon >= trailer_end || colon == at) {
+                    return false;
+                }
+                at = trailer_end + 2;
+            }
+        }
+        if (chunk_size > kMaxBodyBytes - out.size() || chunk_size > body.size() - at) {
+            return false;
+        }
+        out.append(body.data() + at, chunk_size);
+        at += chunk_size;
+        if (body.size() - at < 2 || body.compare(at, 2, "\r\n") != 0) return false;
+        at += 2;
+    }
+    return false;
+}
+
+std::string cache_temp_path(const std::string& target) {
+    static std::atomic<uint64_t> counter{0};
+#if defined(_WIN32)
+    const auto pid = static_cast<unsigned long long>(::_getpid());
+#else
+    const auto pid = static_cast<unsigned long long>(::getpid());
+#endif
+    return target + ".tmp." + std::to_string(pid) + "." +
+           std::to_string(++counter);
+}
+
+bool write_cache_atomically(const std::string& target, const std::string& bytes) {
+    const std::string tmp = cache_temp_path(target);
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(bytes.data(), std::streamsize(bytes.size()));
+        out.flush();
+        if (!out) {
+            std::error_code ignored;
+            std::filesystem::remove(tmp, ignored);
+            return false;
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, target, ec);
+    if (!ec) return true;
+    std::error_code ignored;
+    std::filesystem::remove(tmp, ignored);
+    return false;
 }
 
 std::string cache_dir() {
@@ -148,49 +311,48 @@ bool fetch_https_once(const std::string& url, std::string& out, std::string& red
             while (true) {
                 const int n = BIO_read(bio, buffer, sizeof(buffer));
                 if (n <= 0) break;
+                if (raw.size() > kMaxResponseBytes - size_t(n)) {
+                    raw.clear();
+                    break;
+                }
                 raw.append(buffer, size_t(n));
+                const size_t partial_head_end = raw.find("\r\n\r\n");
+                if ((partial_head_end == std::string::npos &&
+                     raw.size() > kMaxHeaderBytes) ||
+                    (partial_head_end != std::string::npos &&
+                     partial_head_end > kMaxHeaderBytes)) {
+                    raw.clear();
+                    break;
+                }
             }
             const size_t head_end = raw.find("\r\n\r\n");
-            if (head_end != std::string::npos) {
-                const std::string head = raw.substr(0, head_end);
-                if (head.rfind("HTTP/", 0) == 0) {
-                    const size_t status_at = head.find(' ');
-                    const int status =
-                        status_at == std::string::npos
-                            ? 0
-                            : std::atoi(head.c_str() + status_at + 1);
-                    std::string body = raw.substr(head_end + 4);
-                    std::string lower_head = head;
-                    std::transform(lower_head.begin(), lower_head.end(), lower_head.begin(),
-                                   [](unsigned char c) { return char(std::tolower(c)); });
-                    if (status == 301 || status == 302 || status == 303 ||
-                        status == 307 || status == 308) {
-                        const size_t loc = lower_head.find("\nlocation:");
-                        if (loc != std::string::npos) {
-                            const size_t begin = loc + 10;
-                            const size_t end = lower_head.find('\n', begin);
-                            redirect_to = trim(head.substr(begin, end - begin));
-                        }
-                    } else if (status >= 200 && status < 300) {
-                        if (lower_head.find("transfer-encoding: chunked") !=
-                            std::string::npos) {
-                            std::string decoded;
-                            size_t at = 0;
-                            while (at < body.size()) {
-                                const size_t line_end = body.find("\r\n", at);
-                                if (line_end == std::string::npos) break;
-                                const long chunk_size =
-                                    std::strtol(body.c_str() + at, nullptr, 16);
-                                if (chunk_size <= 0) break;
-                                const size_t begin = line_end + 2;
-                                decoded.append(body, begin, size_t(chunk_size));
-                                at = begin + size_t(chunk_size) + 2;
-                            }
-                            out = std::move(decoded);
+            if (head_end != std::string::npos && head_end <= kMaxHeaderBytes) {
+                const std::string_view head(raw.data(), head_end);
+                HttpResponseHeaders headers;
+                if (parse_response_headers(head, headers) &&
+                    !(headers.chunked && headers.has_content_length)) {
+                    const std::string_view body(raw.data() + head_end + 4,
+                                                raw.size() - head_end - 4);
+                    if (body.size() <= kMaxBodyBytes) {
+                        std::string payload;
+                        bool valid_body = true;
+                        if (headers.chunked) {
+                            valid_body = decode_chunked(body, payload);
                         } else {
-                            out = std::move(body);
+                            valid_body = !headers.has_content_length ||
+                                         headers.content_length == body.size();
+                            if (valid_body) payload.assign(body);
                         }
-                        ok = true;
+                        if (valid_body) {
+                            if (headers.status == 301 || headers.status == 302 ||
+                                headers.status == 303 || headers.status == 307 ||
+                                headers.status == 308) {
+                                redirect_to = headers.location;
+                            } else if (headers.status >= 200 && headers.status < 300) {
+                                out = std::move(payload);
+                                ok = true;
+                            }
+                        }
                     }
                 }
             }
@@ -273,12 +435,8 @@ bool resolve_google_font_files(std::string_view css_url_view, bool allow_network
             BAMBOO_WARN("font fetch: could not download %s", css_url.c_str());
             return false;
         }
-        const std::string tmp = css_path + ".tmp";
-        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        if (out) {
-            out.write(css.data(), std::streamsize(css.size()));
-            out.close();
-            std::filesystem::rename(tmp, css_path, ec);
+        if (!write_cache_atomically(css_path, css)) {
+            BAMBOO_WARN("font fetch: could not cache %s", css_url.c_str());
         }
     }
 
@@ -321,15 +479,10 @@ bool resolve_google_font_files(std::string_view css_url_view, bool allow_network
                 missing = true;
                 continue;
             }
-            const std::string tmp = path + ".tmp";
-            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-            if (!out) {
+            if (!write_cache_atomically(path, bytes)) {
                 missing = true;
                 continue;
             }
-            out.write(bytes.data(), std::streamsize(bytes.size()));
-            out.close();
-            std::filesystem::rename(tmp, path, ec);
             if (!std::filesystem::exists(path, ec)) {
                 missing = true;
                 continue;

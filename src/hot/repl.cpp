@@ -24,6 +24,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -364,7 +365,10 @@ bool write_jump(void* entry, void* target) {
     std::memcpy(entry, code, sizeof code);
     __builtin___clear_cache(reinterpret_cast<char*>(entry),
                             reinterpret_cast<char*>(entry) + sizeof code);
-    return true;
+    if (::mprotect(base, span, PROT_READ | PROT_EXEC) == 0) return true;
+    // Fail closed if executable protection cannot be restored.
+    if (::mprotect(base, span, PROT_NONE) != 0) std::abort();
+    return false;
 #else
     (void)entry;
     (void)target;
@@ -754,19 +758,21 @@ ReloadResult ReplEngine::reload() {
     result.error = "this build has no in-process compiler";
     return result;
 #else
-    Impl& impl = *m_impl;
-    if (!impl.interp) {
+    if (!m_impl->interp) {
         result.ok = false;
         result.error = "the in-process session is not open";
         return result;
     }
 
-    if (impl.poisoned) {
+    if (m_impl->poisoned) {
         // The previous save did not compile, and the session cannot be talked
         // out of that state. Reading the sources back into a new one is the
         // only clean way forward, and it only happens after a failed save.
-        const Config config = impl.config;
-        *m_impl = Impl{};
+        const Config config = m_impl->config;
+        const int chunks = m_impl->chunks;
+        clear_live();
+        m_retired.push_back(std::move(m_impl));
+        m_impl = std::make_unique<Impl>();
         if (!open(config, &result.error)) {
             result.ok = false;
             return result;
@@ -778,9 +784,10 @@ ReloadResult ReplEngine::reload() {
             return result;
         }
         result.error.clear();
-        m_impl->chunks = impl.chunks;
+        m_impl->chunks = chunks;
     }
 
+    Impl& impl = *m_impl;
     Impl::Stats stats;
     for (size_t file_index = 0; file_index < impl.files.size(); ++file_index) {
         Impl::File& file = impl.files[file_index];
@@ -844,6 +851,7 @@ ReloadResult ReplEngine::reload() {
                                 " instead of " + previous.signature +
                                 "); restart the app to apply it";
                     } else if (!write_jump(previous.entry, found.front().address)) {
+                        clear_live();
                         error = "cannot redirect the live function on this platform";
                     }
                 }

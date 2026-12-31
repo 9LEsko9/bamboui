@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace bamboo::hot {
 
@@ -74,6 +75,10 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> m_impl;
+    // Keep retired JIT code mapped: a concurrent live dispatch may already
+    // have loaded an old address when a poisoned session is replaced.
+    // shortcut: retired sessions stay until shutdown, use quiescence if reloads become unbounded.
+    std::vector<std::unique_ptr<Impl>> m_retired;
 };
 
 } // namespace bamboo::hot

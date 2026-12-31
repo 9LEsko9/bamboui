@@ -255,7 +255,34 @@ struct AppState final : Ui {
         double surface = 0.0;
         double renderer = 0.0;
         double draw = 0.0;
+        double gpu_wait = 0.0;
+        double present = 0.0;
+        double ime = 0.0;
+        double show = 0.0;
+        // Absolute marks in ms from process start so loader, worker and
+        // UI-thread work line up in one timeline.
+        struct Marks {
+            double entry = 0.0;
+            double worker_start = 0.0;
+            double glfw_init = 0.0;
+            double window_created = 0.0;
+            double text = 0.0;
+            double components = 0.0;
+            double ime_start_begin = 0.0;
+            double ime_start_end = 0.0;
+            double build = 0.0;
+            double layout = 0.0;
+            double gpu_wait_begin = 0.0;
+            double gpu_wait_end = 0.0;
+            double draw_begin = 0.0;
+            double draw_end = 0.0;
+            double present = 0.0;
+            double show_begin = 0.0;
+            double show_end = 0.0;
+            double after_present = 0.0;
+        } marks;
     } m_startup;
+    double m_last_present_ms = 0.0;
     // Present only when the app was built as a reloadable module.
     std::unique_ptr<hot::Supervisor> m_hot;
 
@@ -3721,6 +3748,7 @@ void draw_frame(AppState& state, bool allow_partial = true,
                          (c1 - c0) * 1000.0);
         }
         state.m_gpu.end_frame();
+        state.m_last_present_ms = state.m_gpu.last_present_ms();
     }
     if (bench::frame_log_enabled()) {
         const bench::Counters& after = bench::counters();
@@ -4069,9 +4097,17 @@ int App::run(const WindowOptions& options, const Theme& theme,
                    std::chrono::steady_clock::now() - from)
             .count();
     };
+    const auto since_process_start = [] {
+        return std::chrono::duration<double, std::milli>(
+                   std::chrono::steady_clock::now() - g_process_start)
+            .count();
+    };
     const auto startup_ms = [&] { return elapsed_ms(startup_begin); };
 
     AppState state;
+    state.m_startup.marks.entry = std::chrono::duration<double, std::milli>(
+                                      startup_begin - g_process_start)
+                                      .count();
     state.m_window_size_limits = options.size_limits.normalized();
     const WindowSize initial_size =
         clamp_window_size(options.width, options.height, state.m_window_size_limits);
@@ -4087,6 +4123,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
 #if !defined(__APPLE__)
     std::binary_semaphore gpu_native_ready{0};
     std::jthread gpu_worker([&] {
+        state.m_startup.marks.worker_start = since_process_start();
         const auto device_begin = std::chrono::steady_clock::now();
         bool ok = state.m_gpu.init_device(options.vsync);
         state.m_startup.gpu_device = elapsed_ms(device_begin);
@@ -4160,6 +4197,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
         return 1;
     }
     state.m_window = window;
+    state.m_startup.marks.window_created = since_process_start();
     state.m_native_titlebar = options.native_titlebar;
     // Apply the same constraints the frameless/manual resize clamp uses.
     apply_window_size_limits(window, state.m_window_size_limits);
@@ -4322,6 +4360,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
     // pass only records initial logical metrics.
     refresh_metrics(state, false);
     state.m_startup.text = elapsed_ms(text_begin);
+    state.m_startup.marks.text = since_process_start();
 
     detail::set_frame(&state.frame);
     detail::set_drag_session(&state.m_drag);
@@ -4341,6 +4380,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
     state.anim().attach(state.m_components);
     state.anim().set_live(true);
     state.m_startup.components = elapsed_ms(components_begin);
+    state.m_startup.marks.components = since_process_start();
 
     glfwSetFramebufferSizeCallback(window, [](GLFWwindow* w, int, int) {
         auto* st = state_of(w);
@@ -5606,6 +5646,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
     // Start the selected IME backend (IBus/XIM/fake/none). Failure falls back
     // to auto/none inside ImeService, so normal typing always keeps working.
     {
+        state.m_startup.marks.ime_start_begin = since_process_start();
+        const auto ime_begin = std::chrono::steady_clock::now();
         state.m_ime.set_wake_callback([] { glfwPostEmptyEvent(); });
         ime::ImeHostContext host;
         host.x11_display = state.m_x11_display;
@@ -5613,6 +5655,8 @@ int App::run(const WindowOptions& options, const Theme& theme,
         host.wayland = state.m_wayland;
         std::string ime_start_error;
         const bool ime_ok = state.m_ime.start(host, &ime_start_error);
+        state.m_startup.ime = elapsed_ms(ime_begin);
+        state.m_startup.marks.ime_start_end = since_process_start();
         if (!ime_ok) {
             BAMBOO_WARN("ime: start failed (%s); continuing without IME",
                         ime_start_error.c_str());
@@ -6019,7 +6063,10 @@ int App::run(const WindowOptions& options, const Theme& theme,
             state.state().begin_read_tracking();
             Element root = state.m_hot ? state.m_hot->build(state, state.m_build)
                                        : state.m_build(state);
-            if (first_frame) state.m_startup.build = elapsed_ms(build_begin);
+            if (first_frame) {
+                state.m_startup.build = elapsed_ms(build_begin);
+                state.m_startup.marks.build = since_process_start();
+            }
             if (!first_frame) bench::counters().build_ms += elapsed_ms(build_begin);
             if (!root.valid()) root = div().size_full();
 
@@ -6172,7 +6219,10 @@ int App::run(const WindowOptions& options, const Theme& theme,
                     state.anim().wake_now();
                 advance_flip(state);
             }
-            if (first_frame) state.m_startup.layout = elapsed_ms(layout_begin);
+            if (first_frame) {
+                state.m_startup.layout = elapsed_ms(layout_begin);
+                state.m_startup.marks.layout = since_process_start();
+            }
             if (!first_frame) bench::counters().layout_ms += elapsed_ms(layout_begin);
             static const bool rebuild_trace =
                 std::getenv("BAMBOO_REBUILD_TRACE") != nullptr;
@@ -6215,6 +6265,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
             devtools::publish(state.frame, options.title, state.m_scale);
 
             const auto gpu_begin = std::chrono::steady_clock::now();
+            if (first_frame) state.m_startup.marks.gpu_wait_begin = since_process_start();
             if (!gpu_ready) {
 #if defined(__APPLE__)
                 // The device worker was joined before surface/renderer init.
@@ -6237,7 +6288,11 @@ int App::run(const WindowOptions& options, const Theme& theme,
                 state.m_fb_h = native.height;
                 gpu_ready = true;
             }
-            if (first_frame) state.m_startup.gpu = elapsed_ms(gpu_begin);
+            if (first_frame) {
+                state.m_startup.gpu = elapsed_ms(gpu_begin);
+                state.m_startup.gpu_wait = state.m_startup.gpu;
+                state.m_startup.marks.gpu_wait_end = since_process_start();
+            }
 
             // No offsets or pointer on the first frame: both functions walk the
             // whole tree for nothing while the window is still hidden.
@@ -6248,6 +6303,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
             }
 
             const auto draw_begin = std::chrono::steady_clock::now();
+            if (first_frame) state.m_startup.marks.draw_begin = since_process_start();
             // A virtualized window that changed mid-glide rebuilds inside the
             // frame interval; the smooth-scroll branch below draws on the
             // display cadence. Presenting this partial rebuild as well put two
@@ -6257,7 +6313,12 @@ int App::run(const WindowOptions& options, const Theme& theme,
             } else {
                 state.m_needs_render = false;
             }
-            if (first_frame) state.m_startup.draw = elapsed_ms(draw_begin);
+            if (first_frame) {
+                state.m_startup.draw = elapsed_ms(draw_begin);
+                state.m_startup.present = state.m_last_present_ms;
+                state.m_startup.marks.draw_end = since_process_start();
+                state.m_startup.marks.present = since_process_start();
+            }
             // The first frame built by the new generation is on screen, so the
             // previous module can be unmapped and its staged copy deleted.
             if (state.m_hot) state.m_hot->commit();
@@ -6272,18 +6333,33 @@ int App::run(const WindowOptions& options, const Theme& theme,
             if (inspector_moved) state.m_dirty = true;
 
             if (first_frame) {
+                const auto show_begin = std::chrono::steady_clock::now();
+                state.m_startup.marks.show_begin = since_process_start();
                 if (!state.m_wayland) glfwShowWindow(window);
+                state.m_startup.show = elapsed_ms(show_begin);
+                state.m_startup.marks.show_end = since_process_start();
                 state.m_window_shown = true;
+                state.m_startup.marks.after_present = since_process_start();
 #if defined(__APPLE__)
                 if (std::getenv("BAMBOO_MACOS_WINDOW_SMOKE")) {
                     glfwSetWindowShouldClose(window, GLFW_TRUE);
                 }
 #endif
                 const auto& p = state.m_startup;
-                BAMBOO_INFO("Startup: %.1f ms (total %.1f) · glfw %.1f · text %.1f · components %.1f · build %.1f · layout %.1f · gpu %.1f (device %.1f ∥ surface %.1f · pipelines %.1f) · draw %.1f",
+                BAMBOO_INFO("Startup: %.1f ms (total %.1f) · glfw %.1f · text %.1f · components %.1f · build %.1f · layout %.1f · gpu %.1f (device %.1f ∥ surface %.1f · pipelines %.1f) · draw %.1f · present %.1f · gpu_wait %.1f · ime %.1f · show %.1f",
                             startup_ms(), elapsed_ms(g_process_start), p.glfw, p.text,
                             p.components, p.build, p.layout, p.gpu, p.gpu_device,
-                            p.surface, p.renderer, p.draw);
+                            p.surface, p.renderer, p.draw, p.present, p.gpu_wait,
+                            p.ime, p.show);
+                if (std::getenv("BAMBOO_STARTUP_TRACE")) {
+                    const auto& m = p.marks;
+                    BAMBOO_INFO("Startup: marks entry=%.2f worker_start=%.2f glfw_init=%.2f window_created=%.2f text=%.2f components=%.2f ime_start_begin=%.2f ime_start_end=%.2f build=%.2f layout=%.2f gpu_wait_begin=%.2f gpu_wait_end=%.2f draw_begin=%.2f draw_end=%.2f present=%.2f show_begin=%.2f show_end=%.2f after_present=%.2f",
+                                m.entry, m.worker_start, m.glfw_init, m.window_created,
+                                m.text, m.components, m.ime_start_begin,
+                                m.ime_start_end, m.build, m.layout, m.gpu_wait_begin,
+                                m.gpu_wait_end, m.draw_begin, m.draw_end, m.present,
+                                m.show_begin, m.show_end, m.after_present);
+                }
 
                 bench::Snapshot snap;
                 snap.total_ms = startup_ms();
@@ -6297,6 +6373,25 @@ int App::run(const WindowOptions& options, const Theme& theme,
                 snap.surface_ms = p.surface;
                 snap.pipelines_ms = p.renderer;
                 snap.draw_ms = p.draw;
+                snap.gpu_wait_ms = p.gpu_wait;
+                snap.ime_ms = p.ime;
+                snap.show_ms = p.show;
+                snap.after_present_ms = p.marks.after_present;
+                snap.entry_ms = p.marks.entry;
+                snap.worker_start_ms = p.marks.worker_start;
+                snap.glfw_init_ms = p.marks.glfw_init;
+                snap.window_created_ms = p.marks.window_created;
+                snap.build_end_ms = p.marks.build;
+                snap.layout_end_ms = p.marks.layout;
+                snap.gpu_wait_begin_ms = p.marks.gpu_wait_begin;
+                snap.gpu_wait_end_ms = p.marks.gpu_wait_end;
+                snap.draw_begin_ms = p.marks.draw_begin;
+                snap.draw_end_ms = p.marks.draw_end;
+                snap.present_end_ms = p.marks.present;
+                snap.show_begin_ms = p.marks.show_begin;
+                snap.show_end_ms = p.marks.show_end;
+                snap.ime_start_begin_ms = p.marks.ime_start_begin;
+                snap.ime_start_end_ms = p.marks.ime_start_end;
                 snap.cpu_ms = bench::process_cpu_ms();
                 const auto& c = bench::counters();
                 snap.draw_calls = c.draw_calls;

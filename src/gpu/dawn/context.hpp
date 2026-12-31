@@ -83,8 +83,10 @@ public:
     int width = 0;
     int height = 0;
     bool vsync = true;
+    [[nodiscard]] double last_present_ms() const { return m_last_present_ms; }
 
 private:
+    double m_last_present_ms = 0.0;
     // Surface lifecycle is serialized by the caller: device creation may run
     // in the background, but surface/configure/frame/shutdown stay on one UI
     // thread while the native window and Cocoa view are alive.

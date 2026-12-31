@@ -45,6 +45,27 @@ struct Snapshot {
     double upload_ms = 0.0;
     double present_ms = 0.0;
     double cpu_ms = 0.0;
+    // First-frame startup instrumentation (all optional extra fields; older
+    // consumers ignore them).
+    double gpu_wait_ms = 0.0;
+    double ime_ms = 0.0;
+    double show_ms = 0.0;
+    double after_present_ms = 0.0;
+    double entry_ms = 0.0;
+    double worker_start_ms = 0.0;
+    double glfw_init_ms = 0.0;
+    double window_created_ms = 0.0;
+    double build_end_ms = 0.0;
+    double layout_end_ms = 0.0;
+    double gpu_wait_begin_ms = 0.0;
+    double gpu_wait_end_ms = 0.0;
+    double draw_begin_ms = 0.0;
+    double draw_end_ms = 0.0;
+    double present_end_ms = 0.0;
+    double show_begin_ms = 0.0;
+    double show_end_ms = 0.0;
+    double ime_start_begin_ms = 0.0;
+    double ime_start_end_ms = 0.0;
 
     // Work performed, not wall time. Useful to explain why one app is slower
     // than another even on the same hardware.

@@ -531,10 +531,11 @@ void Context::end_frame() {
     if (!surface) return;
     const auto present_begin = std::chrono::steady_clock::now();
     surface.Present();
-    bench::counters().present_ms +=
+    m_last_present_ms =
         std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - present_begin)
             .count();
+    bench::counters().present_ms += m_last_present_ms;
     m_view = nullptr;
     m_current_texture = nullptr;
 }

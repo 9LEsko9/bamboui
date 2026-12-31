@@ -62,6 +62,14 @@ X11.XQueryTree.argtypes = [
     ctypes.POINTER(ctypes.c_uint),
 ]
 X11.XGetWindowAttributes.restype = ctypes.c_int
+X11.XGetImage.restype = ctypes.c_void_p
+X11.XGetImage.argtypes = [
+    ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+    ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong, ctypes.c_int,
+]
+X11.XDestroyImage.argtypes = [ctypes.c_void_p]
+ALL_PLANES = ctypes.c_ulong(-1).value
+Z_PIXMAP = 2
 
 
 class XWindowAttributes(ctypes.Structure):
@@ -78,6 +86,22 @@ class XWindowAttributes(ctypes.Structure):
         ("all_event_masks", ctypes.c_long), ("your_event_mask", ctypes.c_long),
         ("do_not_propagate_mask", ctypes.c_long), ("override_redirect", ctypes.c_int),
         ("screen", ctypes.c_void_p),
+    ]
+
+
+class XImage(ctypes.Structure):
+    _fields_ = [
+        ("width", ctypes.c_int), ("height", ctypes.c_int),
+        ("xoffset", ctypes.c_int), ("format", ctypes.c_int),
+        ("data", ctypes.c_void_p),
+        ("byte_order", ctypes.c_int), ("bitmap_unit", ctypes.c_int),
+        ("bitmap_bit_order", ctypes.c_int), ("bitmap_pad", ctypes.c_int),
+        ("depth", ctypes.c_int), ("bytes_per_line", ctypes.c_int),
+        ("bits_per_pixel", ctypes.c_int),
+        ("red_mask", ctypes.c_ulong), ("green_mask", ctypes.c_ulong),
+        ("blue_mask", ctypes.c_ulong),
+        ("obdata", ctypes.c_void_p),
+        ("f", ctypes.c_void_p * 8),
     ]
 
 
@@ -165,6 +189,70 @@ def find_windows(display, title):
 
 def window_visible(display, title):
     return [w for w in find_windows(display, title) if w[3] == 2]  # IsViewable
+
+
+def window_image_stats(display, win, width, height):
+    """Sample the mapped window pixels and report how much real content they hold.
+
+    A blank/uniform window (background clear, white flash or black surface) has
+    one or two quantized colours and a dominant-colour fraction near 1. A
+    rendered scene has many colours and a wide luminance range. The harness
+    only accepts an image as "content" when it is clearly not a flat backdrop.
+    """
+    if width <= 0 or height <= 0:
+        return None
+    img_ptr = X11.XGetImage(display, win, 0, 0, width, height, ALL_PLANES, Z_PIXMAP)
+    if not img_ptr:
+        return None
+    try:
+        img = ctypes.cast(img_ptr, ctypes.POINTER(XImage)).contents
+        w, h = int(img.width), int(img.height)
+        bpl = int(img.bytes_per_line)
+        bpp = int(img.bits_per_pixel)
+        if w <= 0 or h <= 0 or not img.data or bpl <= 0 or bpp not in (24, 32):
+            return None
+        data = ctypes.string_at(img.data, bpl * h)
+        step = max(1, min(w, h) // 40)
+        step_x = max(1, w // 48)
+        step_y = max(1, h // 48)
+        bytes_pp = bpp // 8
+        colors = {}
+        min_lum, max_lum = 255, 0
+        total = 0
+        for y in range(step_y // 2, h, step_y):
+            row = y * bpl
+            for x in range(step_x // 2, w, step_x):
+                off = row + x * bytes_pp
+                if off + 2 >= len(data):
+                    continue
+                b, g, r = data[off], data[off + 1], data[off + 2]
+                q = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
+                colors[q] = colors.get(q, 0) + 1
+                lum = (77 * r + 150 * g + 29 * b) >> 8
+                min_lum = min(min_lum, lum)
+                max_lum = max(max_lum, lum)
+                total += 1
+        if total == 0:
+            return None
+        dominant = max(colors.values()) / total
+        return {
+            "width": w,
+            "height": h,
+            "samples": total,
+            "distinct_colors": len(colors),
+            "dominant_fraction": round(dominant, 4),
+            "luminance_range": max_lum - min_lum,
+        }
+    finally:
+        X11.XDestroyImage(img_ptr)
+
+
+def is_real_content(stats):
+    if not stats:
+        return False
+    return (stats["distinct_colors"] >= 8 and
+            stats["dominant_fraction"] <= 0.97 and
+            stats["luminance_range"] >= 32)
 
 
 def focus_client(display, title):
@@ -269,13 +357,51 @@ def startup_run(display, label, exe, title, run_idx, env_extra):
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     logpath = LOG_DIR / f"{label}_startup_{run_idx}.log"
     p, t0, log = launch(exe, {"BENCH_ANIM": "0", **env_extra}, logpath)
-    wins, t_visible = wait_title(display, title)
-    visible_ms = (t_visible - t0) * 1000.0
+    # 1) Wait for the window to be mapped/viewable.
+    map_deadline = time.perf_counter() + 15.0
+    wins = []
+    t_mapped = None
+    while time.perf_counter() < map_deadline:
+        wins = window_visible(display, title)
+        if wins:
+            t_mapped = time.perf_counter()
+            break
+        time.sleep(0.002)
+    mapped_ms = (t_mapped - t0) * 1000.0 if t_mapped is not None else None
     ticks_ready, _, _ = cpu_ticks(p.pid) if wins else (0, 0, 0)
-    deadline = time.perf_counter() + 5.0
+    visible_ms = mapped_ms
+    # 2) After mapping, poll the actual window pixels until the frame contains
+    #    real scene content (not a uniform/blank mapped window).
+    first_content_ms = None
+    content_stats = None
+    content_attempts = 0
+    content_deadline = time.perf_counter() + 15.0
     text = ""
     first_us = None
-    while time.perf_counter() < deadline:
+    if wins:
+        client = next((w for w in wins if w[1] == 1080), wins[0])
+        while time.perf_counter() < content_deadline:
+            content_attempts += 1
+            capture_start = time.perf_counter()
+            stats = window_image_stats(display, client[0], client[1], client[2])
+            capture_end = time.perf_counter()
+            if is_real_content(stats):
+                # The snapshot was taken somewhere inside this XGetImage call.
+                first_content_ms = ((capture_start + capture_end) * 0.5 - t0) * 1000.0
+                content_stats = stats
+                content_stats["capture_ms"] = round((capture_end - capture_start) * 1000.0, 3)
+                break
+            # Also read the app-reported timestamp while we wait.
+            if text == "" and logpath.exists():
+                t = logpath.read_text(errors="replace")
+                m = re.search(r"FIRST_RENDER_US\s+(\d+)", t)
+                if m:
+                    text = t
+                    first_us = int(m.group(1))
+            time.sleep(0.001)
+    # 3) Collect app log lines (FIRST_RENDER_US may be printed independently).
+    log_deadline = time.perf_counter() + (5.0 if first_us is not None else 2.0)
+    while time.perf_counter() < log_deadline:
         text = logpath.read_text(errors="replace") if logpath.exists() else ""
         m = re.search(r"FIRST_RENDER_US\s+(\d+)", text)
         if m:
@@ -288,7 +414,14 @@ def startup_run(display, label, exe, title, run_idx, env_extra):
     stop(p, log)
     return {
         "run": run_idx,
-        "spawn_to_visible_ms": round(visible_ms, 3),
+        # Backwards-compatible name: mapped/viewable, not necessarily content.
+        "spawn_to_visible_ms": round(visible_ms, 3) if visible_ms is not None else None,
+        "spawn_to_mapped_ms": round(mapped_ms, 3) if mapped_ms is not None else None,
+        "spawn_to_first_content_ms": (round(first_content_ms, 3)
+                                      if first_content_ms is not None else None),
+        "first_content_seen": first_content_ms is not None,
+        "first_content_attempts": content_attempts,
+        "first_content_stats": content_stats,
         "first_render_us": first_us,
         "startup_cpu_s_until_visible": round(ticks_ready / os.sysconf("SC_CLK_TCK"), 4),
         "windows": [list(w) for w in wins],

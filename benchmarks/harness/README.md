@@ -9,9 +9,19 @@ unless `--out` is passed. None of them hardcode a user home directory.
 Runs the BamboUI app and the selected competitor app back-to-back on the same
 X11 display:
 
-- startup: 5 runs, spawn → window visible and `FIRST_RENDER_US`;
+- startup: 5 runs, spawn → window mapped (`spawn_to_mapped_ms`, kept as
+  the backwards-compatible `spawn_to_visible_ms`), spawn → first real scene
+  content in the mapped window (`spawn_to_first_content_ms`) and the
+  app-reported `FIRST_RENDER_US`;
 - idle and animated wall-clock CPU and memory (two runs each);
 - a 12-sample CPU trace.
+
+The content check samples the mapped client window with `XGetImage`. A blank
+window (uniform background, white flash or black surface) does not count: a
+frame is only accepted when it has at least 8 quantized colours, no colour
+dominating more than 97% of the samples and a luminance range of at least 32.
+This keeps the old `spawn_to_visible_ms` field compatible while making the
+difference between "window mapped" and "real first frame visible" explicit.
 
 ```bash
 python3 benchmarks/harness/bench_framework.py \

@@ -62,7 +62,14 @@ void report(const Snapshot& s) {
         "\"nodes\":%llu,\"draw_calls\":%llu,\"rects\":%llu,\"glyphs\":%llu,\"images\":%llu,"
         "\"paint_ms\":%.2f,\"upload_ms\":%.2f,\"present_ms\":%.2f,"
         "\"gpu_bytes_uploaded\":%llu,\"gpu_textures\":%llu,\"gpu_buffers\":%llu,"
-        "\"gpu_pipelines\":%llu,\"gpu_shader_modules\":%llu,\"baked_glyph_hits\":%llu,\"peak_rss_kb\":%llu}\n",
+        "\"gpu_pipelines\":%llu,\"gpu_shader_modules\":%llu,\"baked_glyph_hits\":%llu,\"peak_rss_kb\":%llu,"
+        "\"gpu_wait_ms\":%.2f,\"ime_ms\":%.2f,\"show_ms\":%.2f,\"after_present_ms\":%.2f,"
+        "\"entry_ms\":%.2f,\"worker_start_ms\":%.2f,\"glfw_init_ms\":%.2f,"
+        "\"window_created_ms\":%.2f,\"build_end_ms\":%.2f,\"layout_end_ms\":%.2f,"
+        "\"gpu_wait_begin_ms\":%.2f,\"gpu_wait_end_ms\":%.2f,"
+        "\"draw_begin_ms\":%.2f,\"draw_end_ms\":%.2f,\"present_end_ms\":%.2f,"
+        "\"show_begin_ms\":%.2f,\"show_end_ms\":%.2f,"
+        "\"ime_start_begin_ms\":%.2f,\"ime_start_end_ms\":%.2f}\n",
         s.total_ms, s.glfw_ms, s.text_ms, s.components_ms, s.build_ms, s.layout_ms,
         s.gpu_ms, s.device_ms, s.surface_ms, s.pipelines_ms, s.draw_ms, s.cpu_ms,
         (unsigned long long)s.nodes, (unsigned long long)s.draw_calls,
@@ -71,7 +78,12 @@ void report(const Snapshot& s) {
         (unsigned long long)s.gpu_bytes_uploaded,
         (unsigned long long)s.gpu_textures, (unsigned long long)s.gpu_buffers,
         (unsigned long long)s.gpu_pipelines, (unsigned long long)s.gpu_shader_modules,
-        (unsigned long long)s.baked_glyph_hits, (unsigned long long)s.peak_rss_kb);
+        (unsigned long long)s.baked_glyph_hits, (unsigned long long)s.peak_rss_kb,
+        s.gpu_wait_ms, s.ime_ms, s.show_ms, s.after_present_ms,
+        s.entry_ms, s.worker_start_ms, s.glfw_init_ms, s.window_created_ms,
+        s.build_end_ms, s.layout_end_ms, s.gpu_wait_begin_ms, s.gpu_wait_end_ms,
+        s.draw_begin_ms, s.draw_end_ms, s.present_end_ms,
+        s.show_begin_ms, s.show_end_ms, s.ime_start_begin_ms, s.ime_start_end_ms);
     if (n <= 0) return;
 
     const char* path = std::getenv("BAMBOO_BENCH_OUT");

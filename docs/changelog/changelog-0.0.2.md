@@ -9,8 +9,10 @@
 - Implemented the Linux open-file dialog through the XDG Desktop Portal over D-Bus/GIO (no GTK), restoring Ui::pick_file() on Linux with optional GIO support.
 - Added native Wayland support on Linux with correct fractional scaling (1.0–3.0x), runtime X11 fallback and compositor-owned move/resize for frameless windows.
 - Reduced animation CPU cost by 25–40% at 60 fps through an adaptive event-loop wait pacer, a reused per-thread ICU line-break iterator, cheaper node style/grid hashing defaults and resizing-only X11 pointer queries.
+- Recovered and organized the benchmark suite in the repository with a new six-framework run (BamboUI, egui, iced, Rune, GPUI and Freya) and published the results in the docs and website.
 
 ## Bugs fixed / PRs accepted
+- Fixed benchmark examples and scripts missing from the repository: restored the competitor benchmark apps (including Freya) and BamboBench scenes/harness, archived the historical and new results, and removed hardcoded personal/tmp paths from benchmark scripts, docs, CMake defaults and tests. ([b834ca8](https://github.com/Scrakk-Team/bamboui/commit/b834ca8677c80cc1ddf869314f2a0b1e8f655a2b))
 - Made the native Windows/MSVC build self-contained: build-windows.ps1 now bootstraps vcpkg and the required static-md packages, ignores stale glfw3_DIR values, and links GLFW into the demo apps and slider tests. ([#5](https://github.com/Scrakk-Team/bamboui/pull/5); thanks [fireapache](https://github.com/fireapache))
 - Fixed IBus on Wayland picking the bus file from a dead daemon (or matching display :1 against :10) instead of the live display's bus file. ([#6](https://github.com/Scrakk-Team/bamboui/pull/6); thanks [Lothnic](https://github.com/Lothnic))
 - Fixed CMake 4 configuration by updating the vendored FreeType from 2.13.2 to 2.13.3. ([#7](https://github.com/Scrakk-Team/bamboui/pull/7); thanks [Lothnic](https://github.com/Lothnic))
@@ -28,6 +30,12 @@
 
 <!-- extended -->
 ## Extended version
+
+### Benchmarks
+- Versioned the benchmark suite under `benchmarks/`: competitor source snapshots for egui, iced, Rune, GPUI and the new Freya examples (pinned commits, licenses and an install script), unified `bench_framework.py` / `verify_framework.py` harness, `run_all.py` campaign runner and `summarize_campaign.py`/summary tables. Hardcoded machine paths in the benchmark scripts and docs were replaced with sibling-repo/CLI arguments.
+- Added `examples/bench_scene` and restored BamboBench (`tools/bambobench.py`, `tools/bambobench_charts.py`); added the per-frame trace layer in `bamboo::bench` (`BAMBOO_BENCH_FRAMES`, input/hover latency, stress rebuild) and archived the 2026-12-05 fair, 2026-12-10 BamboBench, 2026-12-19 v4 and 2026-12-31 v5 results.
+- Ran the December 2026 v5 campaign for BamboUI, egui, iced, Rune, GPUI and Freya on the identical `random_bench` and `deep_tree_bench` scenes (5 startup runs, idle/60 Hz CPU and memory, 12-sample trace, binary sizes); added the bilingual v5 summary and Freya comparison pages, and updated the website benchmark tables, memory chart and Freya screenshot.
+- Cleaned personal-path defaults: removed hardcoded home paths from CMake defaults, dropped the stale generated hot-reload config, and moved the Markdown UI test assets to the platform temp directory.
 
 ### Build system and Windows
 - Updated vendored FreeType 2.13.2 to 2.13.3 (FetchContent URL VER-2-13-3) because 2.13.2 declares cmake_minimum_required(VERSION 3.0), which CMake 4 no longer accepts; verified to configure on CMake 4.2, 3.28 and 3.24 with glyph bitmaps and metrics byte-identical to 2.13.2. ([#7](https://github.com/Scrakk-Team/bamboui/pull/7); thanks [Lothnic](https://github.com/Lothnic))

@@ -62,11 +62,11 @@ Server::~Server() { stop(); }
 bool Server::start() {
 #if defined(__unix__) || defined(__APPLE__)
     if (m_running) return true;
-    m_listen = ::socket(AF_INET, SOCK_STREAM, 0);
-    if (m_listen < 0) return false;
+    const int listen = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (listen < 0) return false;
 
     int reuse = 1;
-    ::setsockopt(m_listen, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+    ::setsockopt(listen, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
 
     sockaddr_in address{};
     address.sin_family = AF_INET;
@@ -74,23 +74,21 @@ bool Server::start() {
     // not something to expose to the network.
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     address.sin_port = 0; // ephemeral: no fixed port to collide with
-    if (::bind(m_listen, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
-        ::close(m_listen);
-        m_listen = -1;
+    if (::bind(listen, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+        ::close(listen);
         return false;
     }
-    if (::listen(m_listen, 4) != 0) {
-        ::close(m_listen);
-        m_listen = -1;
+    if (::listen(listen, 4) != 0) {
+        ::close(listen);
         return false;
     }
 
     socklen_t length = sizeof(address);
-    if (::getsockname(m_listen, reinterpret_cast<sockaddr*>(&address), &length) != 0) {
-        ::close(m_listen);
-        m_listen = -1;
+    if (::getsockname(listen, reinterpret_cast<sockaddr*>(&address), &length) != 0) {
+        ::close(listen);
         return false;
     }
+    m_listen.store(listen);
     m_port = ntohs(address.sin_port);
     m_running = true;
     m_thread = std::thread([this] { run(); });
@@ -111,10 +109,10 @@ void Server::stop() {
             ::shutdown(m_client, SHUT_RDWR);
         }
     }
-    if (m_listen >= 0) {
-        ::shutdown(m_listen, SHUT_RDWR);
-        ::close(m_listen);
-        m_listen = -1;
+    const int listen = m_listen.exchange(-1);
+    if (listen >= 0) {
+        ::shutdown(listen, SHUT_RDWR);
+        ::close(listen);
     }
     m_cv.notify_all();
     if (m_thread.joinable()) m_thread.join();
@@ -156,7 +154,9 @@ void Server::publish(std::string frame) {
 void Server::run() {
 #if defined(__unix__) || defined(__APPLE__)
     while (m_running) {
-        const int client = ::accept(m_listen, nullptr, nullptr);
+        const int listen = m_listen.load();
+        if (listen < 0) break;
+        const int client = ::accept(listen, nullptr, nullptr);
         if (client < 0) {
             if (!m_running) break;
             continue;

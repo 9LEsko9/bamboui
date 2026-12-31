@@ -59,7 +59,7 @@ public:
 private:
     void run();
 
-    int m_listen = -1;
+    std::atomic<int> m_listen{-1};
     int m_port = 0;
     int m_client = -1;
     std::atomic<bool> m_running{false};

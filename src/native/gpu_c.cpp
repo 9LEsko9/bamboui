@@ -221,7 +221,8 @@ bamboo_native_result c_write_buffer(void* host, bamboo_native_gpu_buffer handle,
     if (!s || !data || size == 0) return BAMBOO_NATIVE_ERROR_INVALID_ARGUMENT;
     gpu::Buffer* buffer = s->typed<gpu::Buffer>(handle, GpuSession::Resource::Kind::Buffer);
     if (!buffer || !buffer->valid()) return BAMBOO_NATIVE_ERROR_INVALID_ARGUMENT;
-    if (offset + size > buffer->size()) {
+    if (offset > buffer->size() || size > buffer->size() - offset ||
+        size > static_cast<uint64_t>(SIZE_MAX)) {
         s->set_error("gpu: write_buffer out of bounds");
         return BAMBOO_NATIVE_ERROR_INVALID_ARGUMENT;
     }

@@ -40,6 +40,7 @@ public:
     [[nodiscard]] bool available() const override { return true; }
 
     bool start(const ImeConfig&, const ImeHostContext& host, std::string* error) override {
+        stop();
         m_hwnd = static_cast<HWND>(host.win32_hwnd);
         if (!m_hwnd) {
             if (error) *error = "IMM32 requires a Win32 HWND (host.win32_hwnd)";
@@ -47,6 +48,14 @@ public:
         }
         ImmAssociateContextEx(m_hwnd, nullptr, IACE_DEFAULT);
         m_himc = ImmGetContext(m_hwnd);
+        if (!m_himc) {
+            if (error) *error = "IMM32 could not acquire the window input context";
+            m_hwnd = nullptr;
+            m_himc = nullptr;
+            m_started = false;
+            m_state = ImeBackendState::Stopped;
+            return false;
+        }
         m_started = true;
         m_state = ImeBackendState::Active;
         m_caps.preedit = true;

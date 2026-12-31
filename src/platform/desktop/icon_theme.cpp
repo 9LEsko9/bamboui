@@ -28,6 +28,10 @@
 #include <set>
 #include <sstream>
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
 #if !defined(_WIN32)
 #include <spawn.h>
 #include <sys/wait.h>
@@ -128,14 +132,14 @@ bool write_atomic(const fs::path& target, const std::string& bytes, std::string*
             return false;
         }
     }
-    fs::rename(tmp, target, ec);
-    if (ec) {
-        // Windows cannot atomically replace an existing file with rename.
-        std::error_code remove_ec;
-        fs::remove(target, remove_ec);
-        ec.clear();
-        fs::rename(tmp, target, ec);
+#if defined(_WIN32)
+    if (!MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING |
+                                                   MOVEFILE_WRITE_THROUGH)) {
+        ec = std::error_code(static_cast<int>(GetLastError()), std::system_category());
     }
+#else
+    fs::rename(tmp, target, ec);
+#endif
     if (ec) {
         if (error) *error = "cannot rename " + tmp.string() + " -> " + target.string() +
                             ": " + ec.message();

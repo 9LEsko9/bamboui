@@ -102,8 +102,10 @@ std::unique_ptr<Module> Module::load(const std::string& file, std::string* error
     // The module and the host must agree on every public type they exchange.
     // Recompiling the core while the window runs changes this string, and the
     // right answer then is "restart", not a crash inside a vtable.
-    if (std::strcmp(abi(), abi_hash()) != 0) {
-        return fail(std::string("ABI mismatch: module ") + abi() + ", host " + abi_hash());
+    const char* module_abi = abi();
+    if (!module_abi) return fail("module ABI symbol returned null");
+    if (std::strcmp(module_abi, abi_hash()) != 0) {
+        return fail(std::string("ABI mismatch: module ") + module_abi + ", host " + abi_hash());
     }
 
     if (frame() != static_cast<const void*>(&detail::frame())) {

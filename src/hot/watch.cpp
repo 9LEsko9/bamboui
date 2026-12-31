@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <set>
 #include <system_error>
 
 #if defined(__linux__)
@@ -112,6 +113,10 @@ void Watcher::watch_tree(const std::filesystem::path& dir, int depth) {
                  std::filesystem::directory_options::skip_permission_denied,
         error);
     if (error) return;
+    std::set<std::filesystem::path> visited;
+    if (const auto canonical = std::filesystem::weakly_canonical(dir, error); !error) {
+        visited.insert(canonical);
+    }
     const std::filesystem::recursive_directory_iterator end;
     for (; entry != end; entry.increment(error)) {
         if (error) {
@@ -121,6 +126,11 @@ void Watcher::watch_tree(const std::filesystem::path& dir, int depth) {
         std::error_code type_error;
         if (!entry->is_directory(type_error)) continue;
         if (skip_directory(entry->path())) {
+            entry.disable_recursion_pending();
+            continue;
+        }
+        const auto canonical = std::filesystem::weakly_canonical(entry->path(), type_error);
+        if (type_error || !visited.insert(canonical).second) {
             entry.disable_recursion_pending();
             continue;
         }
@@ -189,20 +199,15 @@ void Watcher::prime() {
 }
 
 bool Watcher::scan() {
-    bool changed_now = false;
+    std::map<std::string, std::filesystem::file_time_type> current;
+    std::set<std::filesystem::path> visited;
     for (const std::filesystem::path& root : m_roots) {
         std::error_code error;
         if (std::filesystem::is_regular_file(root, error)) {
             const auto stamp = std::filesystem::last_write_time(root, error);
             if (error) continue;
             const std::string key = root.string();
-            const auto it = m_stamps.find(key);
-            if (it == m_stamps.end()) {
-                m_stamps.emplace(key, stamp);
-            } else if (it->second != stamp) {
-                it->second = stamp;
-                changed_now = true;
-            }
+            current[key] = stamp;
             continue;
         }
 
@@ -213,6 +218,9 @@ bool Watcher::scan() {
                       std::filesystem::directory_options::skip_permission_denied,
             error);
         if (error) continue;
+        if (const auto canonical = std::filesystem::weakly_canonical(root, error); !error) {
+            visited.insert(canonical);
+        }
         const std::filesystem::recursive_directory_iterator end;
         for (; entry != end; entry.increment(error)) {
             if (error) {
@@ -221,7 +229,15 @@ bool Watcher::scan() {
             }
             const std::filesystem::path& path = entry->path();
             if (entry->is_directory(error)) {
-                if (skip_directory(path)) entry.disable_recursion_pending();
+                if (skip_directory(path)) {
+                    entry.disable_recursion_pending();
+                    continue;
+                }
+                std::error_code canonical_error;
+                const auto canonical = std::filesystem::weakly_canonical(path, canonical_error);
+                if (canonical_error || !visited.insert(canonical).second) {
+                    entry.disable_recursion_pending();
+                }
                 continue;
             }
             if (!entry->is_regular_file(error) || !watched_extension(path.string())) {
@@ -234,14 +250,11 @@ bool Watcher::scan() {
                 continue;
             }
             const std::string key = path.string();
-            const auto it = m_stamps.find(key);
-            if (it == m_stamps.end()) {
-                m_stamps.emplace(key, stamp);
-            } else if (it->second != stamp) {
-                changed_now = true;
-            }
+            current[key] = stamp;
         }
     }
+    const bool changed_now = current != m_stamps;
+    m_stamps.swap(current);
     return changed_now;
 }
 

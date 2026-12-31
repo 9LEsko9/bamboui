@@ -17,6 +17,7 @@
 #include "client.hpp"
 
 #include <chrono>
+#include <cerrno>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -33,6 +34,31 @@ namespace devtools_app {
 
 using namespace bamboo::devtools;
 
+namespace {
+
+#if defined(__unix__) || defined(__APPLE__)
+bool write_all(int fd, const std::string& data) {
+    size_t sent = 0;
+    while (sent < data.size()) {
+#ifdef MSG_NOSIGNAL
+        const ssize_t written = ::send(fd, data.data() + sent, data.size() - sent,
+                                       MSG_NOSIGNAL);
+#else
+        const ssize_t written = ::send(fd, data.data() + sent, data.size() - sent, 0);
+#endif
+        if (written > 0) {
+            sent += size_t(written);
+            continue;
+        }
+        if (written < 0 && errno == EINTR) continue;
+        return false;
+    }
+    return true;
+}
+#endif
+
+} // namespace
+
 Client::~Client() { stop(); }
 
 void Client::connect(int port) {
@@ -47,7 +73,6 @@ void Client::stop() {
     const int fd = m_fd.exchange(-1);
     if (fd >= 0) {
         ::shutdown(fd, SHUT_RDWR);
-        ::close(fd);
     }
 #endif
     if (m_thread.joinable()) m_thread.join();
@@ -58,11 +83,7 @@ void Client::send(std::string message) {
     std::lock_guard lock(m_send_mutex);
     const int fd = m_fd.load();
     if (fd < 0) return;
-#ifdef MSG_NOSIGNAL
-    ::send(fd, message.data(), message.size(), MSG_NOSIGNAL);
-#else
-    ::send(fd, message.data(), message.size(), 0);
-#endif
+    write_all(fd, message);
 #endif
 }
 
@@ -182,8 +203,11 @@ void Client::run(int port) {
     }
 
     m_connected = false;
-    m_fd = -1;
-    ::close(fd);
+    {
+        std::lock_guard send_lock(m_send_mutex);
+        m_fd.store(-1);
+        ::close(fd);
+    }
 #endif
 }
 

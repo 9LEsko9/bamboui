@@ -131,6 +131,10 @@ void Device::write_texture(const Texture& texture, std::span<const uint8_t> pixe
 std::vector<uint8_t> Device::read_pixels(const Texture& texture) const {
     std::vector<uint8_t> out;
     if (!valid() || !texture.valid()) return out;
+    if (texture.format() != TextureFormat::RGBA8Unorm &&
+        texture.format() != TextureFormat::BGRA8Unorm) {
+        return out;
+    }
     const uint32_t w = texture.width();
     const uint32_t h = texture.height();
     const uint64_t bytes_per_row = ((uint64_t(w) * 4u + 255u) / 256u) * 256u;
@@ -368,7 +372,10 @@ void CommandEncoder::copy_texture(const Texture& src, const Texture& dst, uint32
 }
 
 // ── OffscreenTarget accessors ──────────────────────────────────────────────
-bool OffscreenTarget::valid() const { return handle_ && bool(handle_->color); }
+bool OffscreenTarget::valid() const {
+    return handle_ && bool(handle_->color) && bool(handle_->color_view) &&
+           (!handle_->has_depth || (bool(handle_->depth) && bool(handle_->depth_view)));
+}
 uint32_t OffscreenTarget::width() const { return handle_ ? handle_->width : 0; }
 uint32_t OffscreenTarget::height() const { return handle_ ? handle_->height : 0; }
 TextureFormat OffscreenTarget::format() const {

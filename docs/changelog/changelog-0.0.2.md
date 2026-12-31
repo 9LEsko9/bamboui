@@ -8,6 +8,7 @@
 - Fixed a use-after-free in Markdown frontmatter parsing that corrupted long property values, and aligned the Windows test suite with MSVC layout and Windows shell/path behavior.
 - Implemented the Linux open-file dialog through the XDG Desktop Portal over D-Bus/GIO (no GTK), restoring Ui::pick_file() on Linux with optional GIO support.
 - Added native Wayland support on Linux with correct fractional scaling (1.0–3.0x), runtime X11 fallback and compositor-owned move/resize for frameless windows.
+- Reduced animation CPU cost by 25–40% at 60 fps through an adaptive event-loop wait pacer, a reused per-thread ICU line-break iterator, cheaper node style/grid hashing defaults and resizing-only X11 pointer queries.
 
 ## Bugs fixed / PRs accepted
 - Made the native Windows/MSVC build self-contained: build-windows.ps1 now bootstraps vcpkg and the required static-md packages, ignores stale glfw3_DIR values, and links GLFW into the demo apps and slider tests. ([#5](https://github.com/Scrakk-Team/bamboui/pull/5); thanks [fireapache](https://github.com/fireapache))
@@ -23,6 +24,7 @@
 - Made the app_identity test pass on Windows: Windows-safe quoting for tool CLI invocations, path-aware XDG fallback comparisons, and skipping the POSIX-only XDG_DATA_DIRS split check on Windows. ([#17](https://github.com/Scrakk-Team/bamboui/pull/17); thanks [Lothnic](https://github.com/Lothnic))
 - Implemented Ui::pick_file() on Linux using the XDG Desktop Portal (GDBus/GIO, no GTK), with correct OpenFile/Response subscription, URI decoding and unit tests; based on the XDG Desktop Portal initiative and idea from [#18](https://github.com/Scrakk-Team/bamboui/pull/18). ([#21](https://github.com/Scrakk-Team/bamboui/pull/21); thanks [MSedgeMC](https://github.com/MSedgeMC))
 - Added native Wayland window support on Linux with fractional scaling, runtime backend selection (`BAMBOO_WINDOW_BACKEND`), a `BAMBOO_WAYLAND` build option, Wayland-safe vsync/shutdown/IBus cursor handling, and a GLFW 3.4 pointer-enter patch; CI and release workflows install the Wayland development packages. ([#23](https://github.com/Scrakk-Team/bamboui/pull/23); thanks [Lothnic](https://github.com/Lothnic))
+- Cut animation CPU by 25–40% at 60 fps: WaitPacer adapts the early wake-up margin to the measured OS wait delay (about 490 polls/s instead of ~49,000), ICU line-break iterators are reused per thread, Frame::create copies a static default Style, grid layout hashing covers only used tracks, and X11 pointer queries run only while resizing; perf_pacing adds WaitPacer coverage. ([#24](https://github.com/Scrakk-Team/bamboui/pull/24); thanks [Lothnic](https://github.com/Lothnic))
 
 <!-- extended -->
 ## Extended version
@@ -53,6 +55,10 @@
 
 ### Linux file dialog (XDG Desktop Portal)
 - Ui::pick_file() now uses org.freedesktop.portal.FileChooser.OpenFile over GDBus (gio-2.0, optional and Linux-only) without GTK: predicts the request path from handle_token and subscribes to org.freedesktop.portal.Request::Response before the call, converts returned file:// URIs with g_filename_from_uri, returns nullopt on cancel/error/unavailable/timeout, and stays independent of BAMBOO_IME_IBUS. Adds unit tests for sender/path escaping, options variant layout, URI decoding and Response parsing; based on the initiative and idea contributed in #18 by MSedgeMC. ([#21](https://github.com/Scrakk-Team/bamboui/pull/21); thanks [MSedgeMC](https://github.com/MSedgeMC))
+
+### Event loop and text performance
+- Added WaitPacer (src/core/wait_pacer.hpp): measures how late glfwWaitEventsTimeout returns and keeps only the needed 0.05–1.0 ms early margin, removing the ~49,000/s busy-poll loop while keeping 60 Hz; event wake-ups and poll loops do not feed the delay estimate and stalls clamp the margin. perf_pacing adds synthetic 60 Hz, growing-delay and stall tests. ([#24](https://github.com/Scrakk-Team/bamboui/pull/24); thanks [Lothnic](https://github.com/Lothnic))
+- text_layout.cpp reuses one thread_local ICU UBreakIterator via ubrk_setText instead of opening one per changed string; Frame::create copies a static default Style, hash_style_layout hashes only the active grid tracks, and the X11 XQueryPointer recovery query only runs while m_window_resizing. Measured CPU share (1080×760, 60 fps): random_bench Wayland 9.2→5.6%, X11 6.8→3.6%; deep_tree_bench Wayland 10.2→6.3%, X11 7.8→4.7%. Frame rate/CPU on Windows and macOS were not measured yet. ([#24](https://github.com/Scrakk-Team/bamboui/pull/24); thanks [Lothnic](https://github.com/Lothnic))
 
 ### Linux / Wayland
 - Linux builds now compile GLFW with both Wayland and X11 backends (`BAMBOO_WAYLAND`, on by default; missing libwayland/libxkbcommon development files warn and fall back to X11-only) and pick one at startup: Wayland in a Wayland session, X11 otherwise, with runtime fallback to X11 and an override via `BAMBOO_WINDOW_BACKEND=auto|x11|wayland`. ([#23](https://github.com/Scrakk-Team/bamboui/pull/23); thanks [Lothnic](https://github.com/Lothnic))

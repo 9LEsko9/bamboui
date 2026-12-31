@@ -62,6 +62,7 @@
 
 #if defined(__linux__)
 #define GLFW_EXPOSE_NATIVE_X11 1
+#include "../platform/linux/x11_cpu_present.hpp"
 #endif
 #if defined(_WIN32)
 #define GLFW_EXPOSE_NATIVE_WIN32 1
@@ -78,6 +79,7 @@
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <windowsx.h>
+#include "../platform/desktop/win32_cpu_present.hpp"
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "dwmapi.lib")
 #endif
@@ -105,6 +107,28 @@
 namespace bamboo {
 
 namespace {
+#if defined(_WIN32)
+// Post-frame keyboard-layout warm-up: MapVirtualKeyEx/ToUnicodeEx for the
+// printable VK range primes the Win32 keyboard translation tables on a helper
+// thread so the first WM_CHAR/WM_KEYDOWN after uncloaking is not delayed.
+void warm_win32_keyboard_layout(HWND hwnd) {
+    DWORD thread_id = 0;
+    HKL layout = hwnd ? GetKeyboardLayout(::GetWindowThreadProcessId(hwnd, &thread_id))
+                      : GetKeyboardLayout(0);
+    if (!layout) layout = GetKeyboardLayout(0);
+    std::thread([layout]() {
+        BYTE state[256] = {};
+        WCHAR buffer[8];
+        for (UINT vk = 0x20; vk <= 0x5A; ++vk) {
+            const UINT scan = ::MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, layout);
+            if (scan != 0) {
+                (void)::ToUnicodeEx(vk, scan, state, buffer, 8, 0, layout);
+            }
+        }
+    }).detach();
+}
+#endif
+
 
 int glfw_size_limit(int value) {
     return value > 0 ? value : GLFW_DONT_CARE;
@@ -259,6 +283,11 @@ struct AppState final : Ui {
         double present = 0.0;
         double ime = 0.0;
         double show = 0.0;
+        double cpu_first = 0.0;
+        double cpu_paint = 0.0;
+        double cpu_raster = 0.0;
+        double cpu_present = 0.0;
+        bool cpu_first_used = false;
         // Absolute marks in ms from process start so loader, worker and
         // UI-thread work line up in one timeline.
         struct Marks {
@@ -283,6 +312,11 @@ struct AppState final : Ui {
         } marks;
     } m_startup;
     double m_last_present_ms = 0.0;
+    uint64_t m_cpu_bg_pixmap = 0;
+#if defined(_WIN32)
+    bool m_win32_cloaked = false;
+    bool m_win32_window_shown = false;
+#endif
     // Present only when the app was built as a reloadable module.
     std::unique_ptr<hot::Supervisor> m_hot;
 
@@ -4173,6 +4207,11 @@ int App::run(const WindowOptions& options, const Theme& theme,
     // Build, lay out and present the first frame before the window is mapped.
     // Otherwise the compositor can briefly show an empty/transparent surface.
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+#if defined(_WIN32)
+    // Activation is deferred until the real first content is visible (after
+    // DWM cloak removal), never while the window is being initialized.
+    glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
+#endif
 
     // Identity hints must be set before the native window is created: GLFW
     // copies them into XClassHint (WM_CLASS) and xdg_toplevel.set_app_id.
@@ -4265,6 +4304,41 @@ int App::run(const WindowOptions& options, const Theme& theme,
         state.m_x11_display = native.display;
     }
     state.m_window_handle = make_window_handle(window, native, native_ok);
+#if defined(_WIN32)
+    // DWM cloaking: show the window without activating while it is cloaked,
+    // keep it cloaked until real content (CPU first frame or GPU present+flush)
+    // is ready, then uncloak and activate. This avoids the white flash and
+    // keeps first-frame work away from activation/IME/TSF startup hooks.
+    if (HWND hwnd = glfwGetWin32Window(window)) {
+#ifndef DWMWA_CLOAK
+#define DWMWA_CLOAK 13
+#endif
+        BOOL cloak = TRUE;
+        if (SUCCEEDED(::DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &cloak, sizeof(cloak)))) {
+            state.m_win32_cloaked = true;
+            const auto show_begin = std::chrono::steady_clock::now();
+            state.m_startup.marks.show_begin = since_process_start();
+            glfwShowWindow(window); // SW_SHOWNA (focusOnShow=false), still cloaked
+            state.m_startup.show = elapsed_ms(show_begin);
+            state.m_startup.marks.show_end = since_process_start();
+            state.m_win32_window_shown = true;
+        } else {
+            BAMBOO_WARN("win32: DwmSetWindowAttribute(DWMWA_CLOAK) failed; showing after first frame");
+        }
+    }
+#endif
+#if defined(_WIN32)
+    auto reveal_win32_window = [&]() {
+        if (!state.m_win32_cloaked) return;
+        HWND hwnd = glfwGetWin32Window(window);
+        if (!hwnd) return;
+        BOOL cloak = FALSE;
+        ::DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &cloak, sizeof(cloak));
+        state.m_win32_cloaked = false;
+        glfwFocusWindow(window);
+        warm_win32_keyboard_layout(hwnd);
+    };
+#endif
     if (state.m_identity.valid()) {
         const desktop::BackendResult identity_result =
             desktop::apply_window_identity(state.m_identity, state.m_window_handle);
@@ -6296,6 +6370,95 @@ int App::run(const WindowOptions& options, const Theme& theme,
                                         state.m_pointer_inside);
             devtools::publish(state.frame, options.title, state.m_scale);
 
+            // CPU-first first frame: rasterize the steady rect+text scene and
+            // map the X11 window with it while the GPU worker finishes. The
+            // window is never mapped empty, and the GPU handover replaces the
+            // CPU pixmap once the real WebGPU frame has been presented.
+            bool cpu_shown_early = false;
+            const bool cpu_first_enabled = [] {
+                const char* e = std::getenv("BAMBOO_CPU_FIRST");
+                return !e || std::atoi(e) != 0;
+            }();
+            if (first_frame && cpu_first_enabled && !state.m_wayland) {
+#if defined(__linux__)
+                if (state.m_x11_display && state.m_x11_window) {
+                    const auto cpu_begin = std::chrono::steady_clock::now();
+                    render::Renderer cpu_renderer;
+                    render::Renderer::SoftwareFrame cpu_frame;
+                    const bool cpu_ok = cpu_renderer.render_software(
+                        state.frame, Theme::current(), state.m_scale, glfwGetTime(),
+                        cpu_frame);
+                    if (cpu_ok) {
+                        const auto cpu_present_begin = std::chrono::steady_clock::now();
+                        uint64_t pixmap = 0;
+                        const bool installed =
+                            platform::linux_x11::install_background_image_rgba(
+                                state.m_x11_display, state.m_x11_window, cpu_frame.width,
+                                cpu_frame.height, cpu_frame.rgba.data(),
+                                cpu_frame.width * 4, &pixmap);
+                        if (installed) {
+                            state.m_cpu_bg_pixmap = pixmap;
+                            state.m_startup.cpu_first_used = true;
+                            state.m_startup.cpu_paint = cpu_frame.paint_ms;
+                            state.m_startup.cpu_raster = cpu_frame.raster_ms;
+                            state.m_startup.cpu_present =
+                                elapsed_ms(cpu_present_begin);
+                            state.m_startup.cpu_first = elapsed_ms(cpu_begin);
+                            const auto show_begin = std::chrono::steady_clock::now();
+                            state.m_startup.marks.show_begin = since_process_start();
+                            glfwShowWindow(window);
+                            state.m_startup.show = elapsed_ms(show_begin);
+                            state.m_startup.marks.show_end = since_process_start();
+                            cpu_shown_early = true;
+                        } else {
+                            BAMBOO_WARN("CPU first frame: X11 present failed; using GPU-only show");
+                        }
+                    }
+                    if (std::getenv("BAMBOO_STARTUP_TRACE")) {
+                        BAMBOO_INFO("Startup: cpu_first ok=%d total=%.2f paint=%.2f raster=%.2f present=%.2f",
+                                    int(cpu_shown_early), elapsed_ms(cpu_begin),
+                                    cpu_frame.paint_ms, cpu_frame.raster_ms,
+                                    state.m_startup.cpu_present);
+                    }
+                }
+#elif defined(_WIN32)
+                if (state.m_win32_window_shown) {
+                    const auto cpu_begin = std::chrono::steady_clock::now();
+                    render::Renderer cpu_renderer;
+                    render::Renderer::SoftwareFrame cpu_frame;
+                    const bool cpu_ok = cpu_renderer.render_software(
+                        state.frame, Theme::current(), state.m_scale, glfwGetTime(),
+                        cpu_frame);
+                    if (cpu_ok) {
+                        HWND hwnd = glfwGetWin32Window(window);
+                        const auto cpu_present_begin = std::chrono::steady_clock::now();
+                        if (hwnd &&
+                            platform::win32::present_rgba_window(
+                                hwnd, cpu_frame.width, cpu_frame.height,
+                                cpu_frame.rgba.data(), cpu_frame.width * 4)) {
+                            state.m_startup.cpu_first_used = true;
+                            state.m_startup.cpu_paint = cpu_frame.paint_ms;
+                            state.m_startup.cpu_raster = cpu_frame.raster_ms;
+                            state.m_startup.cpu_present = elapsed_ms(cpu_present_begin);
+                            state.m_startup.cpu_first = elapsed_ms(cpu_begin);
+                            // Real CPU scene pixels are in the cloaked window
+                            // surface: uncloak now rather than showing blank.
+                            reveal_win32_window();
+                            cpu_shown_early = true;
+                        } else {
+                            BAMBOO_WARN("CPU first frame: Win32 DIB present failed; keeping cloak until GPU frame");
+                        }
+                    }
+                    if (std::getenv("BAMBOO_STARTUP_TRACE")) {
+                        BAMBOO_INFO("Startup: cpu_first ok=%d total=%.2f paint=%.2f raster=%.2f present=%.2f",
+                                    int(cpu_shown_early), elapsed_ms(cpu_begin),
+                                    cpu_frame.paint_ms, cpu_frame.raster_ms,
+                                    state.m_startup.cpu_present);
+                    }
+                }
+#endif
+            }
+
             const auto gpu_begin = std::chrono::steady_clock::now();
             if (first_frame) state.m_startup.marks.gpu_wait_begin = since_process_start();
             if (!gpu_ready) {
@@ -6365,11 +6528,26 @@ int App::run(const WindowOptions& options, const Theme& theme,
             if (inspector_moved) state.m_dirty = true;
 
             if (first_frame) {
-                const auto show_begin = std::chrono::steady_clock::now();
-                state.m_startup.marks.show_begin = since_process_start();
-                if (!state.m_wayland) glfwShowWindow(window);
-                state.m_startup.show = elapsed_ms(show_begin);
-                state.m_startup.marks.show_end = since_process_start();
+#if defined(_WIN32)
+                if (state.m_win32_cloaked) {
+                    // Wait until the first WebGPU frame is actually done on
+                    // the GPU and composed by DWM before removing the cloak.
+                    state.m_gpu.wait_presented();
+                    reveal_win32_window();
+                }
+#endif
+#if defined(_WIN32)
+                const bool window_pre_shown = state.m_win32_window_shown;
+#else
+                const bool window_pre_shown = false;
+#endif
+                if (!cpu_shown_early && !window_pre_shown) {
+                    const auto show_begin = std::chrono::steady_clock::now();
+                    state.m_startup.marks.show_begin = since_process_start();
+                    if (!state.m_wayland) glfwShowWindow(window);
+                    state.m_startup.show = elapsed_ms(show_begin);
+                    state.m_startup.marks.show_end = since_process_start();
+                }
                 state.m_window_shown = true;
                 state.m_startup.marks.after_present = since_process_start();
 #if defined(__APPLE__)
@@ -6378,11 +6556,12 @@ int App::run(const WindowOptions& options, const Theme& theme,
                 }
 #endif
                 const auto& p = state.m_startup;
-                BAMBOO_INFO("Startup: %.1f ms (total %.1f) · glfw %.1f · text %.1f · components %.1f · build %.1f · layout %.1f · gpu %.1f (device %.1f ∥ surface %.1f · pipelines %.1f) · draw %.1f · present %.1f · gpu_wait %.1f · ime %.1f · show %.1f",
+                BAMBOO_INFO("Startup: %.1f ms (total %.1f) · glfw %.1f · text %.1f · components %.1f · build %.1f · layout %.1f · gpu %.1f (device %.1f ∥ surface %.1f · pipelines %.1f) · draw %.1f · present %.1f · gpu_wait %.1f · ime %.1f · show %.1f · cpu_first %.1f (paint %.1f raster %.1f present %.1f)",
                             startup_ms(), elapsed_ms(g_process_start), p.glfw, p.text,
                             p.components, p.build, p.layout, p.gpu, p.gpu_device,
                             p.surface, p.renderer, p.draw, p.present, p.gpu_wait,
-                            p.ime, p.show);
+                            p.ime, p.show, p.cpu_first, p.cpu_paint, p.cpu_raster,
+                            p.cpu_present);
                 if (std::getenv("BAMBOO_STARTUP_TRACE")) {
                     const auto& m = p.marks;
                     BAMBOO_INFO("Startup: marks entry=%.2f worker_start=%.2f glfw_init=%.2f window_created=%.2f text=%.2f components=%.2f ime_start_begin=%.2f ime_start_end=%.2f build=%.2f layout=%.2f gpu_wait_begin=%.2f gpu_wait_end=%.2f draw_begin=%.2f draw_end=%.2f present=%.2f show_begin=%.2f show_end=%.2f after_present=%.2f",
@@ -6448,6 +6627,20 @@ int App::run(const WindowOptions& options, const Theme& theme,
                 state.schedule_after(0.0f, [&state]() {
                     state.m_components.preload_parsed();
                 });
+                // Release the CPU first-frame pixmap after the GPU frame has
+                // had time to present, so steady-state memory is unaffected.
+                if (state.m_startup.cpu_first_used && state.m_cpu_bg_pixmap) {
+                    state.schedule_after(0.25f, [&state]() {
+                        if (state.m_cpu_bg_pixmap) {
+#if defined(__linux__)
+                            platform::linux_x11::release_background_image(
+                                state.m_x11_display, state.m_x11_window,
+                                state.m_cpu_bg_pixmap);
+#endif
+                            state.m_cpu_bg_pixmap = 0;
+                        }
+                    });
+                }
             }
         } else if (scrolling_now) {
             state.m_has_explicit_damage = false;
@@ -6683,6 +6876,13 @@ int App::run(const WindowOptions& options, const Theme& theme,
     }
 
     // Release everything that points into module code before it is unmapped.
+#if defined(__linux__)
+    if (state.m_cpu_bg_pixmap) {
+        platform::linux_x11::release_background_image(
+            state.m_x11_display, state.m_x11_window, state.m_cpu_bg_pixmap);
+        state.m_cpu_bg_pixmap = 0;
+    }
+#endif
     state.m_ime.stop();
     if (state.m_hot) {
         detach_module_state(state);

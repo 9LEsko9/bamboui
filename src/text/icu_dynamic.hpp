@@ -33,8 +33,8 @@ namespace bamboo::txt::icu {
 // Linux). All wrappers below return safe defaults when it is missing.
 bool load();
 
-int32_t str_from_utf8(UChar* dest, int32_t dest_capacity, int32_t* dest_length,
-                      const char* src, int32_t src_length, UErrorCode* status);
+UChar* str_from_utf8(UChar* dest, int32_t dest_capacity, int32_t* dest_length,
+                     const char* src, int32_t src_length, UErrorCode* status);
 
 UBreakIterator* brk_open(UBreakIteratorType type, const char* locale,
                          const UChar* text, int32_t text_length, UErrorCode* status);

@@ -403,6 +403,7 @@ set(BAMBOO_CORE_SOURCES
     src/gpu/bridge.cpp
     src/gpu/instanced_shapes.cpp
     src/render/renderer.cpp
+    src/render/software_render.cpp
     src/render/mirror_buffer.cpp
     src/render/effects/effect_backend.cpp
     src/render/effects/blur/blur_effect.cpp
@@ -494,9 +495,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         src/platform/desktop/x11.cpp
         src/platform/desktop/wayland.cpp
         src/platform/linux/file_portal.cpp
-        src/platform/linux/gio_dynamic.cpp)
+        src/platform/linux/gio_dynamic.cpp
+        src/platform/linux/x11_cpu_present.cpp)
 elseif(WIN32)
-    list(APPEND BAMBOO_CORE_SOURCES src/platform/desktop/win32.cpp)
+    list(APPEND BAMBOO_CORE_SOURCES
+        src/platform/desktop/win32.cpp
+        src/platform/desktop/win32_cpu_present.cpp)
 elseif(APPLE)
     list(APPEND BAMBOO_CORE_SOURCES
         src/platform/desktop/macos.mm
@@ -637,8 +641,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # FreeType/GLFW/tree-sitter/libvterm and C++ runtime symbols from the
     # dynamic symbol table while keeping bamboo, its C API and Dawn's C API.
     target_link_options(bamboo PRIVATE
-        "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/bamboo_exports_linux.map"
-        "-Wl,--exclude-libs,ALL")
+        "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/bamboo_exports_linux.map")
     set_property(TARGET bamboo APPEND PROPERTY LINK_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/bamboo_exports_linux.map")
     option(BAMBOO_STRIP_RELEASE "Strip non-public symbols from Release libbamboo.so" ON)
@@ -692,8 +695,9 @@ target_link_libraries(bamboo
         ${CMAKE_DL_LIBS}
 )
 if(WIN32)
-    # SetCurrentProcessExplicitAppUserModelID (src/platform/desktop/win32.cpp).
-    target_link_libraries(bamboo PRIVATE shell32)
+    # SetCurrentProcessExplicitAppUserModelID (src/platform/desktop/win32.cpp)
+    # and DwmSetWindowAttribute/DwmFlush (cloaked first frame).
+    target_link_libraries(bamboo PRIVATE shell32 dwmapi)
 endif()
 if(BAMBOO_NATIVE_WINDOWS)
     target_link_libraries(bamboo PRIVATE user32 gdi32 advapi32 ole32)
@@ -712,7 +716,7 @@ endif()
 # rest of the IME module still compiles and the IBus backend reports
 # "unavailable" with a clear error at start().
 option(BAMBOO_IME_IBUS "Build the Linux IBus D-Bus backend when gio-2.0 is available" ON)
-if(BAMBOO_NATIVE_WINDOWS OR APPLE)
+if(WIN32 OR APPLE)
     message(STATUS "IME: IBus backend disabled (Linux-only backend)")
 elseif(BAMBOO_IME_IBUS)
     pkg_check_modules(BAMBOO_GIO QUIET IMPORTED_TARGET gio-2.0)
@@ -760,10 +764,6 @@ if(WIN32)
     # IMM32 symbols used by src/ime/windows_backend.cpp.
     target_link_libraries(bamboo PRIVATE imm32)
 endif()
-if(BAMBOO_VENDOR_DEPS)
-    target_include_directories(bamboo PRIVATE ${WEBP_INCLUDE_DIRS} ${TIFF_INCLUDE_DIRS})
-endif()
-
 # WebP/TIFF are optional decoders. Their distro archives are not PIC and each
 # drags its own chain of non-PIC libraries, so a bundled libbamboo.so leaves
 # them out: PNG/JPEG/SVG still work through the built-in decoders.
@@ -1444,6 +1444,14 @@ add_test(NAME hot_reload COMMAND bamboo_hot_tests)
 add_executable(bamboo_gpu_layer_tests tests/gpu_layer_test.cpp)
 target_link_libraries(bamboo_gpu_layer_tests PRIVATE bamboo)
 add_test(NAME gpu_layer COMMAND bamboo_gpu_layer_tests)
+
+# Startup performance contract: CPU first-frame composition, lazy pipeline
+# compilation and loader hygiene (hidden third-party symbols, lazy ICU/GIO/SSL).
+add_executable(bamboo_startup_perf_tests tests/startup_perf_test.cpp)
+target_link_libraries(bamboo_startup_perf_tests PRIVATE bamboo ${CMAKE_DL_LIBS})
+target_include_directories(bamboo_startup_perf_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src ${BAMBOO_DAWN_ROOT}/include)
+add_test(NAME startup_perf COMMAND bamboo_startup_perf_tests)
 
 # Shader surface presets: schemas, uniforms, signatures, GPU WGSL compile.
 add_executable(bamboo_shader_surface_tests tests/shader_surface_test.cpp)

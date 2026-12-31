@@ -393,6 +393,53 @@ contains no `custom_paint` nodes, new WGSL effects, or Canvas/Scene3D, and the
 19 tests (13 previous + 6 new) pass with `ctest --test-dir build
 --output-on-failure`.
 
+## Startup path: P0/P1 optimizations
+
+The first-frame critical path is split into independently measured phases
+(`Startup:` log plus optional `BAMBOO_STARTUP_TRACE=1` marks) and shortened
+without hiding which pixels are on screen:
+
+- **Honest visibility metrics:** the harness records spawn → window mapped
+  (`spawn_to_mapped_ms`, legacy alias `spawn_to_visible_ms`) separately from
+  spawn → first real content (`spawn_to_first_content_ms`). The content check
+  samples the mapped X11 window and rejects uniform/blank frames.
+- **IME off the critical path:** the backend starts lazily on the first
+  editable/surface focus; IBus connects asynchronously (no UI-thread wait for
+  the D-Bus connect timeout), XIM opens on first focus/use, and Windows IMM32
+  starts after the first frame. Basic typing works before the backend is up.
+- **GPU startup overlap and lazy pipelines:** renderer init starts as soon as
+  the Dawn device exists (before the native surface wait, assuming
+  BGRA8Unorm with a re-init fallback for other formats); only rect + text
+  pipelines are compiled upfront, while image/triangle/instanced-AA pipelines
+  are compiled on first use.
+- **Cheaper platform show:** the vendored GLFW no longer waits for
+  `VisibilityNotify` in X11 `glfwShowWindow`, and unused Linux joystick code
+  is compiled out. GLFW's XIM is intentionally kept for keyboard/Unicode
+  input; BamboUI's own IME layers over it.
+- **Loader isolation:** a Linux version script exports only the `bamboo::*`
+  C++ API, the C API and Dawn's `wgpu*` C ABI; bundled Dawn/Tint/SPIRV-Tools/
+  Abseil/HarfBuzz/FreeType/GLFW/tree-sitter/libvterm and runtime shims stay
+  local, and Release builds strip non-public symbol tables. OpenSSL, ICU and
+  GIO/GLib are `dlopen`ed lazily on Linux: OpenSSL only when fetching Google
+  Fonts, GIO only when IBus or the XDG portal is used, and ICU only for
+  complex-script line breaking/bidi/emoji cell width (ASCII/Latin-1 text uses
+  the built-in fallback). A basic app therefore ships no `DT_NEEDED` for
+  libssl/libicuuc/libgio; those features still work when the runtime libraries
+  are installed. On Windows the `.def` export list is curated the same way;
+  `dxcompiler.dll`, `dxil.dll` and `d3dcompiler_47.dll` stay required for
+  real D3D12 shader compilation.
+- **CPU-first first frame with GPU handover:** for rect+text scenes the first
+  frame is rasterized on the CPU from the same paint instances (solid fills,
+  rounded corners, borders, clip rects, glyph atlas, gamma-corrected text) and
+  presented immediately: X11 installs a background pixmap before mapping (no
+  empty/white mapped window), Windows blits a DIB while the window is DWM
+  cloaked and uncloaks once real content exists. The GPU frame replaces it as
+  soon as the WebGPU surface/pipelines are ready; CPU buffers/atlas are freed
+  after handover. Images, icons, effects, gradients, shadows, transforms and
+  clip paths, plus Wayland, keep the GPU-first path. Windows GPU-only frames
+  wait for submitted work + DWM composition before removing the cloak, then
+  activate the window and warm the keyboard layout on a helper thread.
+
 ## Next steps
 
 - [Devtools](devtools.md) — inspect the tree the benchmark measured.

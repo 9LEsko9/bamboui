@@ -31,7 +31,7 @@ namespace {
 #define BAMBOO_ICU_SYM(name) BAMBOO_ICU_STR(name)
 
 struct Api {
-    int32_t (*str_from_utf8)(UChar*, int32_t, int32_t*, const char*, int32_t, UErrorCode*) = nullptr;
+    UChar* (*str_from_utf8)(UChar*, int32_t, int32_t*, const char*, int32_t, UErrorCode*) = nullptr;
     UBreakIterator* (*brk_open)(UBreakIteratorType, const char*, const UChar*, int32_t, UErrorCode*) = nullptr;
     void (*brk_close)(UBreakIterator*) = nullptr;
     void (*brk_set_text)(UBreakIterator*, const UChar*, int32_t, UErrorCode*) = nullptr;
@@ -96,13 +96,13 @@ Api& api() {
 
 bool load() { return api().loaded; }
 
-int32_t str_from_utf8(UChar* dest, int32_t dest_capacity, int32_t* dest_length,
-                      const char* src, int32_t src_length, UErrorCode* status) {
+UChar* str_from_utf8(UChar* dest, int32_t dest_capacity, int32_t* dest_length,
+                     const char* src, int32_t src_length, UErrorCode* status) {
     Api& a = api();
     if (!a.loaded) {
         if (status) *status = U_MEMORY_ALLOCATION_ERROR;
         if (dest_length) *dest_length = 0;
-        return 0;
+        return nullptr;
     }
     return a.str_from_utf8(dest, dest_capacity, dest_length, src, src_length, status);
 }
@@ -188,8 +188,8 @@ namespace bamboo::txt::icu {
 
 bool load() { return true; }
 
-int32_t str_from_utf8(UChar* dest, int32_t dest_capacity, int32_t* dest_length,
-                      const char* src, int32_t src_length, UErrorCode* status) {
+UChar* str_from_utf8(UChar* dest, int32_t dest_capacity, int32_t* dest_length,
+                     const char* src, int32_t src_length, UErrorCode* status) {
     return ::u_strFromUTF8(dest, dest_capacity, dest_length, src, src_length, status);
 }
 UBreakIterator* brk_open(UBreakIteratorType type, const char* locale,

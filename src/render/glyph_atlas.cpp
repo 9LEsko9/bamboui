@@ -128,6 +128,47 @@ bool GlyphAtlas::init(wgpu::Device device, wgpu::Queue queue, int size) {
     return bool(m_sampler);
 }
 
+bool GlyphAtlas::init_cpu(int size) {
+    m_device = wgpu::Device();
+    m_queue = wgpu::Queue();
+    m_texture = wgpu::Texture();
+    m_view = wgpu::TextureView();
+    m_sampler = wgpu::Sampler();
+    m_size = size;
+    m_x = kPadding;
+    m_y = kPadding;
+    m_row_h = 0;
+    m_cache.clear();
+    m_pending_clear = false;
+    m_dirty = false;
+    if (!m_mirror.assign(size_t(m_size) * size_t(m_size) * 4u)) return false;
+    m_cache.reserve(1024);
+    return true;
+}
+
+bool GlyphAtlas::sample_linear(float u, float v, float out[4]) const {
+    if (m_size <= 0 || m_mirror.empty()) return false;
+    const uint8_t* data = m_mirror.data();
+    if (!data) return false;
+    const float tx = std::clamp(u * float(m_size) - 0.5f, 0.0f, float(m_size - 1));
+    const float ty = std::clamp(v * float(m_size) - 0.5f, 0.0f, float(m_size - 1));
+    const int x0 = int(std::floor(tx));
+    const int y0 = int(std::floor(ty));
+    const int x1 = std::min(x0 + 1, m_size - 1);
+    const int y1 = std::min(y0 + 1, m_size - 1);
+    const float fx = tx - float(x0);
+    const float fy = ty - float(y0);
+    const auto at = [&](int x, int y, int c) -> float {
+        return float(data[(size_t(y) * size_t(m_size) + size_t(x)) * 4u + size_t(c)]) / 255.0f;
+    };
+    for (int c = 0; c < 4; ++c) {
+        const float top = at(x0, y0, c) + (at(x1, y0, c) - at(x0, y0, c)) * fx;
+        const float bottom = at(x0, y1, c) + (at(x1, y1, c) - at(x0, y1, c)) * fx;
+        out[c] = top + (bottom - top) * fy;
+    }
+    return true;
+}
+
 bool GlyphAtlas::allocate(int w, int h, int& out_x, int& out_y) {
     if (w + kPadding * 2 > m_size || h + kPadding * 2 > m_size) return false;
 
@@ -184,8 +225,8 @@ bool GlyphAtlas::store(Entry& entry, int width, int height, const uint8_t* pixel
 const GlyphAtlas::Entry* GlyphAtlas::ensure(txt::FontId font, uint32_t glyph, float px,
                                             float scale, float weight, bool italic,
                                             float subpixel_x) {
-    if (!m_texture) {
-        if (!init(m_device, m_queue, m_size > 0 ? m_size : 2048)) return nullptr;
+    if (m_size == 0) {
+        if (!init(m_device, m_queue, 2048)) return nullptr;
     }
     if (scale <= 0.0f) scale = 1.0f;
 
@@ -262,6 +303,7 @@ void GlyphAtlas::release() {
     m_mirror.reset();
     m_dirty = false;
     m_pending_clear = false;
+    m_size = 0;
     m_x = kPadding;
     m_y = kPadding;
     m_row_h = 0;

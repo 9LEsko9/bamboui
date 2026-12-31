@@ -62,6 +62,10 @@ public:
 
     wgpu::TextureView begin_frame();
     void end_frame();
+    // Waits until the submitted GPU work is done and DWM has composed it
+    // (Windows only; D3D12/DWM can delay the first swapchain image, so DWM
+    // cloak removal waits for this). No-op on other platforms.
+    void wait_presented();
     // Texture backing the current frame (same drawable as begin_frame's view).
     // Effects copy small backdrop regions from it instead of rendering the
     // whole frame into an offscreen scene target and blitting it back.

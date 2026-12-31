@@ -399,6 +399,56 @@ no contiene nodos `custom_paint`, efectos WGSL nuevos ni Canvas/Scene3D, y los
 19 tests (13 previos + 6 nuevos) pasan con `ctest --test-dir build
 --output-on-failure`.
 
+## Ruta de arranque: optimizaciones P0/P1
+
+El camino crítico del primer frame se divide en fases medidas por separado
+(log `Startup:` y marcas opcionales con `BAMBOO_STARTUP_TRACE=1`) y se acorta
+sin ocultar qué píxeles están en pantalla:
+
+- **Métricas honestas de visibilidad:** el harness separa spawn → ventana
+  mapeada (`spawn_to_mapped_ms`, alias histórico `spawn_to_visible_ms`) de
+  spawn → primer contenido real (`spawn_to_first_content_ms`). La comprobación
+  muestrea la ventana X11 mapeada y rechaza frames uniformes/vacíos.
+- **IME fuera del camino crítico:** el backend arranca de forma perezosa en el
+  primer foco editable/superficie; IBus conecta de forma asíncrona (sin esperar
+  en el hilo UI al timeout de D-Bus), XIM abre al primer foco/uso y en Windows
+  IMM32 arranca después del primer frame. La escritura básica funciona antes
+  de que el backend esté listo.
+- **Solape del arranque GPU y pipelines perezosos:** el renderer se inicializa
+  en cuanto existe el dispositivo Dawn (antes de esperar la surface nativa,
+  asumiendo BGRA8Unorm con re-init si el formato real difiere); solo se
+  compilan de entrada los pipelines rect + text, y los de imagen/triángulo/AA
+  instanciado se crean al primer uso.
+- **Show de plataforma más barato:** el GLFW vendorizado ya no espera
+  `VisibilityNotify` en `glfwShowWindow` de X11 y se compila fuera el código
+  de joystick Linux no usado. El XIM de GLFW se mantiene a propósito para
+  teclado/Unicode; el IME propio de BamboUI se apoya encima.
+- **Aislamiento del loader:** un version script de Linux exporta solo la API
+  C++ `bamboo::*`, la API C y la ABI C de Dawn (`wgpu*`); Dawn/Tint/
+  SPIRV-Tools/Abseil/HarfBuzz/FreeType/GLFW/tree-sitter/libvterm y los shims
+  de runtime quedan locales, y Release elimina las tablas de símbolos no
+  públicas. OpenSSL, ICU y GIO/GLib se cargan con `dlopen` perezoso en Linux:
+  OpenSSL solo al descargar Google Fonts, GIO solo al usar IBus o el portal
+  XDG, e ICU solo para saltos de línea/bidi/anchura de celdas con scripts
+  complejos (texto ASCII/Latin-1 usa el fallback interno). Una app básica deja
+  de tener `DT_NEEDED` de libssl/libicuuc/libgio; esas funciones siguen
+  funcionando si las librerías de runtime están instaladas. En Windows la
+  lista `.def` se curó igual; `dxcompiler.dll`, `dxil.dll` y
+  `d3dcompiler_47.dll` siguen siendo necesarios para compilar shaders D3D12
+  reales.
+- **Primer frame CPU-first con handover a GPU:** en escenas de rects + texto el
+  primer frame se rasteriza en CPU desde las mismas instancias de paint
+  (rellenos sólidos, esquinas redondeadas, bordes, clips, atlas de glifos y
+  texto con corrección gamma) y se presenta de inmediato: en X11 se instala un
+  pixmap de fondo antes de mapear (nunca ventana vacía/blanca), en Windows se
+  hace blit DIB con la ventana cloaked por DWM y se descloquea cuando hay
+  contenido real. El frame GPU sustituye el contenido en cuanto está lista la
+  surface/pipelines WebGPU; los buffers/atlas CPU se liberan tras el handover.
+  Imágenes, iconos, efectos, gradientes, sombras, transformadas y clip paths,
+  además de Wayland, mantienen la ruta GPU-first. En Windows, los frames solo
+  GPU esperan al trabajo enviado + composición DWM antes de quitar el cloak,
+  activan la ventana y calientan el layout de teclado en un hilo auxiliar.
+
 ## Siguientes pasos
 
 - [Devtools](devtools.md) — inspeccionar el árbol que el benchmark midió.

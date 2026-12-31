@@ -76,6 +76,21 @@ public:
                 const wgpu::Texture& target_texture, float scale, double now_seconds,
                 bool allow_partial = true, const DamageHint* hint = nullptr);
 
+    struct SoftwareFrame {
+        int width = 0;
+        int height = 0;
+        std::vector<uint8_t> rgba; // RGBA8, opaque window background
+        double paint_ms = 0.0;
+        double raster_ms = 0.0;
+    };
+
+    // CPU-only first frame for the rect+text path (no GPU device needed). Used
+    // to put real content on screen before the WebGPU device/pipelines finish.
+    // Returns false when the frame uses images/icons/effects/gradients/etc.;
+    // callers then keep the GPU-first path.
+    bool render_software(const Frame& frame, const Theme& theme, float scale,
+                         double now_seconds, SoftwareFrame& out);
+
     // Kicks off background decodes for every raster image in `frame`. Safe to
     // call before init(): only the GPU upload performed by render() needs it.
     void prefetch_images(const Frame& frame);

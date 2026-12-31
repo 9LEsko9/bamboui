@@ -43,6 +43,10 @@ public:
     };
 
     bool init(wgpu::Device device, wgpu::Queue queue, int size = 2048);
+    // CPU-only atlas for the first-frame software rasterizer: no GPU texture or
+    // sampler, and no 16 MB baked-atlas copy (glyphs rasterize on demand into
+    // the lazy pages actually used by the frame).
+    bool init_cpu(int size = 2048);
 
     // `subpixel_x` is the fractional pen offset inside the device pixel (0..1).
     // Glyphs are cached per quantized subpixel variant so each one is
@@ -55,6 +59,8 @@ public:
 
     // Uploads every glyph written since the last flush in one WriteTexture.
     void flush();
+    // Bilinear RGBA sample from the CPU mirror (normalized UV, linear filter).
+    bool sample_linear(float u, float v, float out[4]) const;
 
     // Runs before paint each frame: applies a deferred atlas clear queued
     // when the atlas filled mid-frame. Clearing during paint would corrupt

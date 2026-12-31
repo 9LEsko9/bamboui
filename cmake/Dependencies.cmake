@@ -113,8 +113,11 @@ else()
     pkg_check_modules(ICU REQUIRED IMPORTED_TARGET icu-uc icu-i18n)
 endif()
 # Optional raster formats beyond stb_image's built-in set.
-pkg_check_modules(WEBP QUIET IMPORTED_TARGET libwebp)
-pkg_check_modules(TIFF QUIET IMPORTED_TARGET libtiff-4)
+# The MSVC cross build must not pick host Linux headers/libraries here.
+if(NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+    pkg_check_modules(WEBP QUIET IMPORTED_TARGET libwebp)
+    pkg_check_modules(TIFF QUIET IMPORTED_TARGET libtiff-4)
+endif()
 # MinGW pkg-config files drag GCC runtime libs (-lstdc++ -lpthread -lm)
 # that have no meaning for an MSVC-ABI link.
 if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")

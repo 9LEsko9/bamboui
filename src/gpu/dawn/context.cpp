@@ -56,6 +56,8 @@ struct wl_surface* glfwGetWaylandWindow(GLFWwindow* window);
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 #include <windows.h>
+#include <dwmapi.h>
+#pragma comment(lib, "dwmapi.lib")
 #endif
 
 namespace bamboo::gpu {
@@ -548,6 +550,20 @@ void Context::end_frame() {
     bench::counters().present_ms += m_last_present_ms;
     m_view = nullptr;
     m_current_texture = nullptr;
+}
+
+void Context::wait_presented() {
+#if defined(_WIN32)
+    if (queue && instance) {
+        bool done = false;
+        const wgpu::Future future = queue.OnSubmittedWorkDone(
+            wgpu::CallbackMode::WaitAnyOnly,
+            [&done](wgpu::QueueWorkDoneStatus, wgpu::StringView) { done = true; });
+        instance.WaitAny(future, UINT64_MAX);
+        (void)done;
+    }
+    ::DwmFlush();
+#endif
 }
 
 void Context::shutdown() {

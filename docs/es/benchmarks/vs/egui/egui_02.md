@@ -165,7 +165,7 @@ Las dos apps renderizan la **misma escena determinista**:
   `examples/random_bench` añadido y las mejoras de selección de ICD Vulkan y
   actualizaciones paint-only. **egui** se midió en el commit `74e4dac` (egui 0.38.1). El crate de
   benchmark vive en
-  `/home/julian/Documentos/Proyectos/egui/examples/random_bench`.
+  `examples/random_bench`.
 - **Backend elegido en egui:** `eframe` con el renderer `wgpu` por defecto.
   En esta GPU, `wgpu` oculta el adaptador Vulkan de Ivy Bridge porque Mesa
   `hasvk` declara `conformanceVersion 0.0.0.0`; sin configuración adicional
@@ -458,7 +458,7 @@ BamboUI tiene menos RSS tras limitar el loader Vulkan a la GPU del compositor.
 
 ```bash
 # BamboUI
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_random_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_random_bench_example
@@ -471,7 +471,7 @@ BENCH_ANIM=1 ./build/bamboo_random_bench_example
 BAMBOO_VULKAN_ICD=0 BENCH_ANIM=1 ./build/bamboo_random_bench_example
 
 # egui (repo oficial; commit medido 74e4dac, egui 0.38.1)
-cd /home/julian/Documentos/Proyectos/egui
+cd ../egui
 cargo build --release -p egui_random_bench
 BENCH_ANIM=1 ./target/release/egui_random_bench
 BENCH_ANIM=0 ./target/release/egui_random_bench
@@ -482,8 +482,8 @@ El crate de egui vive en `examples/random_bench/` dentro del repo
 del repo (1.95.0) y `eframe` con features por defecto; la app configura
 `wgpu` con backend Vulkan y `ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER` en
 `examples/random_bench/src/main.rs` para esta GPU. Todas las cifras (esta corrida y la
-anterior con el loader completo) se midieron localmente con un harness de
-benchmark no incluido en este repositorio.
+anterior con el loader completo) se midieron localmente con el harness de benchmark
+versionado en `benchmarks/harness/` (ver `benchmarks/harness/README.md`).
 
 ## Ver también
 

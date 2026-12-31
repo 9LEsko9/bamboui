@@ -37,7 +37,8 @@ that change on every tick at 60 Hz and force real rebuild/layout.
 
 > Run date: December 19, 2026. Figures are relative to
 > this specific environment; they must not be extrapolated as universal values.
-> Measurements were taken locally in this session with a benchmark harness.
+> Measurements were taken locally in this session with the benchmark
+> harness under `benchmarks/harness/`.
 
 ## Executive summary
 
@@ -347,7 +348,7 @@ and iced (True); median verification CPU
 
 ```bash
 # BamboUI (`bench/deep-tree`, commit 27b6659)
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_deep_tree_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
@@ -355,7 +356,7 @@ BENCH_ANIM=0 ./build/bamboo_deep_tree_bench_example
 BENCH_ANIM=1 BENCH_FPS=1 ./build/bamboo_deep_tree_bench_example
 
 # iced (repo oficial; commit medido 1778a67)
-cd /home/julian/Documentos/Proyectos/iced
+cd ../iced
 cargo build --release -p iced_deep_tree_bench
 BENCH_ANIM=1 ./target/release/iced_deep_tree_bench
 BENCH_ANIM=0 ./target/release/iced_deep_tree_bench
@@ -363,9 +364,9 @@ BENCH_ANIM=0 ./target/release/iced_deep_tree_bench
 
 The iced crate lives in `examples/deep_tree_bench/` inside the repo `https://github.com/iced-rs/iced.git` (does not touch its core). It uses default features plus `advanced` and `tokio`; the hardware GL backend (`Backend::Hardware(Api::OpenGL)`) is configured in `examples/deep_tree_bench/src/main.rs`. The 60 Hz timer uses `iced::time::every(16_667 µs)` as a subscription.
 
-The automated measurement and verification runs used a local benchmark
-harness (not committed to this repository). Scripts ran sequentially (never
-in parallel).
+The automated measurement and verification runs used the benchmark harness
+versioned under `benchmarks/harness/` (`bench_framework.py` and
+`verify_framework.py`). Scripts ran sequentially (never in parallel).
 
 ## See also
 

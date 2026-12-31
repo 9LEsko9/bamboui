@@ -261,7 +261,7 @@ Notas de plataforma:
 
 Verificado: `bamboo_tests.exe` pasa bajo Wine, y `scrakk-studio-n.exe`
 compilado contra esta DLL arranca en la VM Windows 11 IoT LTSC del host
-(en QEMU, `~/VMs/win11-iot`).
+(en QEMU, una VM local de Windows 11 IoT).
 
 ## Siguientes pasos
 

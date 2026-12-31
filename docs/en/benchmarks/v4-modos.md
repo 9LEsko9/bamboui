@@ -84,13 +84,13 @@ Honest reading:
 
 | Data | Source / page |
 | --- | --- |
-| Automatic default and legacy v4 (random and deep) | Local v4 benchmark run (this session) |
-| Default v4 with `BAMBOO_PARTIAL=0` / idle | Same local v4 benchmark run (this session) |
-| Deep static manual paint-only | Local deep static baseline measurement (`deep_static_po` key) |
+| Automatic default and legacy v4 (random and deep) | `benchmarks/results/2026-12-19_frameworks/bench_final_auto.json` |
+| Default v4 with `BAMBOO_PARTIAL=0` / idle | Same `bench_final_auto.json` (full/idle keys) |
+| Deep static manual paint-only | `benchmarks/results/2026-12-19_frameworks/bench_baseline.json` and `bench_after_auto.json` (`deep_static_po` key) |
 | Flat manual paint-only (v2 historical) | [BamboUI vs iced (v2)](vs/iced/iced_02.md) and [egui v2](vs/egui/egui_02.md) |
 | BamboUI dynamic v3 vs iced | [BamboUI vs iced (v3)](vs/iced/iced_03.md) |
-| Final branch verification (random and deep default/legacy/idle) | Local final verification run (this session) |
-| Fair comparison with iced (stable scene) and verify | Local fair comparison and verification run (this session); see [BamboUI vs iced (v4)](vs/iced/iced_04.md) |
+| Final branch verification (random and deep default/legacy/idle) | Run values documented in this page (not archived separately) |
+| Fair comparison with iced (stable scene) and verify | Reproduce with `benchmarks/harness/bench_framework.py --framework iced --framework-env BENCH_PAINT_ONLY=1` and `verify_framework.py`; see [BamboUI vs iced (v4)](vs/iced/iced_04.md) |
 
 The branch code's final verification run gave: `random_bench`
 default 13.4–13.8% (full 14.4%), legacy 23.0%; `deep_tree_bench` default

@@ -27,6 +27,12 @@ summary: "Warm start medido con justicia: qué emite el core en el primer frame 
 
 # Benchmarks
 
+> Las escenas de BamboBench, el harness de comparación de frameworks y los
+> resultados archivados están versionados en `benchmarks/` (ver
+> `benchmarks/README.md` y `benchmarks/harness/README.md`). La corrida
+> recuperada de BamboBench está en
+> `benchmarks/results/2026-12-10_bambo-suite/`.
+
 ## Qué es el warm start
 
 - **Cold start**: primer lanzamiento del binario. Para un frío real hay que vaciar la caché de páginas del SO (echo 3 sobre /proc/sys/vm/drop_caches, necesita root). `tools/bench.py --drop-caches` lo intenta por ti.
@@ -197,7 +203,8 @@ el cuello está en el driver/GPU o en la presentación.
 
 ## Bases medidas (históricas, de esta máquina)
 
-La corrida archivada en el antiguo `docs/BENCHMARKS.md` se midió con
+La corrida base histórica de esta máquina (parcialmente archivada en
+`benchmarks/results/2026-12-05_fair/`) se midió con
 carga alta (load ≈ 8) y Vulkan software, así que **sus absolutos no son un
 objetivo**: sirven para comparar apps y rutas entre sí en igualdad de
 condiciones. Las lecturas estructurales que esa corrida dejó, y que siguen

@@ -318,7 +318,7 @@ manifiesto `examples/icon_probe/assets/app.bamboo.json`, icono master
 alternar icono y para instalar/eliminar integración de usuario, y acepta
 `--install-desktop`, `--remove-desktop` y `--toggle-icon`.
 
-LuxuryCam (`/home/julian/Documentos/Proyectos/LuxuryCam`) tiene su propio
+LuxuryCam (repositorio separado) tiene su propio
 `assets/app.bamboo.json` (`com.scrakk.LuxuryCam`), master 1024×1024
 `assets/app-icon.png`, `app-icon.svg` y `app-icon-symbolic.svg`. Su CMake
 incluye `BambooAppMetadata.cmake` y llama a `bamboo_app_metadata(luxurycam_app

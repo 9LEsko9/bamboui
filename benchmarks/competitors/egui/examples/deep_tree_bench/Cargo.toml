@@ -1,0 +1,9 @@
+[package]
+name = "egui_deep_tree_bench"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+eframe = { workspace = true, features = ["default"] }

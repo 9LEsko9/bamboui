@@ -3453,6 +3453,7 @@ void update_hover(AppState& state) {
 
     const NodeId previous = state.m_hover_node;
     state.m_hover_node = target;
+    bench::hover_event();
     if (std::getenv("BAMBOO_CLICK_TRACE")) {
         const Node* tn = (target != kInvalidNode && target < state.frame.node_count())
                              ? &state.frame.node(target)
@@ -3638,6 +3639,9 @@ void run_paint_update(AppState& state, bool mark_manual = true) {
     if (mark_manual) state.frame.set_update_mode(UpdateMode::Manual);
 }
 
+std::chrono::steady_clock::time_point g_bench_frame_begin;
+bench::Counters g_bench_counters_before;
+
 void draw_frame(AppState& state, bool allow_partial = true,
                 const render::Renderer::DamageHint* hint = nullptr) {
     apply_drag_offsets(state);
@@ -3717,6 +3721,19 @@ void draw_frame(AppState& state, bool allow_partial = true,
                          (c1 - c0) * 1000.0);
         }
         state.m_gpu.end_frame();
+    }
+    if (bench::frame_log_enabled()) {
+        const bench::Counters& after = bench::counters();
+        const double total_ms =
+            std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - g_bench_frame_begin)
+                .count();
+        bench::frame_event(total_ms, after.build_ms - g_bench_counters_before.build_ms,
+                           after.layout_ms - g_bench_counters_before.layout_ms,
+                           after.paint_ms - g_bench_counters_before.paint_ms,
+                           after.present_ms - g_bench_counters_before.present_ms,
+                           state.frame.node_count(),
+                           after.draw_calls - g_bench_counters_before.draw_calls);
     }
 }
 
@@ -4358,6 +4375,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
     });
     glfwSetCursorPosCallback(window, [](GLFWwindow* w, double x, double y) {
         auto* st = state_of(w);
+        bench::input_event(0);
         st->m_mouse_x = float(x);
         st->m_mouse_y = float(y);
         // Position events only fire while the pointer is inside: restore the
@@ -4562,6 +4580,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
     });
     glfwSetMouseButtonCallback(window, [](GLFWwindow* w, int button, int action, int mods) {
         auto* st = state_of(w);
+        bench::input_event(1);
         auto& selection = st->frame.selection();
 
         // Opt-in click forensics (BAMBOO_CLICK_TRACE=1): every press/release
@@ -5108,6 +5127,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
     });
     glfwSetScrollCallback(window, [](GLFWwindow* w, double xoffset, double yoffset) {
         auto* st = state_of(w);
+        bench::input_event(3);
         if (st->m_autoscroll_active) stop_autoscroll(*st);
         if (st->m_logical_h <= 0.0f) return;
         // Raw wheel handlers (terminal mouse reporting / scrollback) win over
@@ -5231,6 +5251,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
     glfwSetKeyCallback(window, [](GLFWwindow* w, int key, int scancode, int action, int mods) {
         if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
         auto* st = state_of(w);
+        bench::input_event(2);
         // Every key press starts a new text phase; a capture handler below can
         // suppress the character events it would produce.
         st->m_suppress_char = false;
@@ -5607,6 +5628,11 @@ int App::run(const WindowOptions& options, const Theme& theme,
     bool was_iconified = false;
     detail::WaitPacer wait_pacer;
     while (!glfwWindowShouldClose(window)) {
+        // Frame benchmark trace: the iteration start is the real frame start
+        // (build + layout happen before draw_frame), and the counters snapshot
+        // has to precede the rebuild for its deltas to be non-zero.
+        g_bench_frame_begin = std::chrono::steady_clock::now();
+        if (bench::frame_log_enabled()) g_bench_counters_before = bench::counters();
 #if defined(__linux__)
         state.pump_xi_events();
 #endif
@@ -5944,6 +5970,16 @@ int App::run(const WindowOptions& options, const Theme& theme,
         }
 
         if (state.m_resize) refresh_metrics(state);
+
+        // Benchmark stress mode: rebuild every frame so the trace measures the
+        // full build+layout+paint path under constant invalidation. Off unless
+        // BAMBOO_STRESS_REPAINT is set (the bench runner sets it).
+        {
+            static const bool stress_rebuild =
+                std::getenv("BAMBOO_STRESS_REPAINT") != nullptr;
+            if (stress_rebuild && state.m_window_shown) state.m_dirty = true;
+        }
+
         state.frame.set_update_mode(UpdateMode::None);
         process_pending_bindings(state);
 
@@ -5984,6 +6020,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
             Element root = state.m_hot ? state.m_hot->build(state, state.m_build)
                                        : state.m_build(state);
             if (first_frame) state.m_startup.build = elapsed_ms(build_begin);
+            if (!first_frame) bench::counters().build_ms += elapsed_ms(build_begin);
             if (!root.valid()) root = div().size_full();
 
             // The builder returns a detached subtree; attach it to the frame
@@ -6136,6 +6173,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
                 advance_flip(state);
             }
             if (first_frame) state.m_startup.layout = elapsed_ms(layout_begin);
+            if (!first_frame) bench::counters().layout_ms += elapsed_ms(layout_begin);
             static const bool rebuild_trace =
                 std::getenv("BAMBOO_REBUILD_TRACE") != nullptr;
             if (rebuild_trace) {
@@ -6410,8 +6448,10 @@ int App::run(const WindowOptions& options, const Theme& theme,
             }
         } else if (state.m_reflow) {
             // Live splitter/resize gesture: reuse the existing component tree.
+            const auto reflow_begin = std::chrono::steady_clock::now();
             layout::compute(state.frame, state.frame.root(), state.m_logical_w,
                             state.m_logical_h, state.m_scale);
+            bench::counters().layout_ms += elapsed_ms(reflow_begin);
             if (!state.m_bindings.empty()) state.m_bindings.apply_all(state.frame, true, false);
             state.m_retained.finalize(state.frame, state.frame.root(),
                                       make_retained_context(state));

@@ -139,7 +139,7 @@ v1/v2/v3 pages linked below.
 ## Reproduce
 
 ```bash
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake --build build --target bamboo_deep_tree_bench_example bamboo_random_bench_example -j"$(nproc)"
 
 # Default automático (bindings retenidos, sin opt-in manual)
@@ -156,10 +156,11 @@ BAMBOO_UPDATE_TRACE=1 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
 BAMBOO_PARTIAL=0 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
 ```
 
-The fair comparison and verification figures were collected with a local
-benchmark harness (not committed to this repository); the commands above
-reproduce the individual benchmark scenarios, while the verification pass also
-checked idle CPU, captures, and FPS.
+The fair comparison and verification figures were collected with the
+benchmark harness versioned under `benchmarks/harness/` (`bench_framework.py`
+and `verify_framework.py`); the commands above reproduce the individual
+benchmark scenarios, while the verification pass also checked idle CPU,
+captures, and FPS.
 
 ## See also
 

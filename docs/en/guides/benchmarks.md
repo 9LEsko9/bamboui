@@ -27,6 +27,11 @@ summary: "Warm start measured fairly: what the core emits on the first frame (BA
 
 # Benchmarks
 
+> BamboBench scenes, the framework comparison harness and archived results are
+> versioned under `benchmarks/` (see `benchmarks/README.md` and
+> `benchmarks/harness/README.md`). The recovered BamboBench run is in
+> `benchmarks/results/2026-12-10_bambo-suite/`.
+
 ## What warm start is
 
 - **Cold start**: first launch of the binary. For a real cold start, the OS page cache must be dropped (echo 3 over /proc/sys/vm/drop_caches, needs root). `tools/bench.py --drop-caches` tries it for you.
@@ -195,7 +200,8 @@ the bottleneck is the driver/GPU or presentation.
 
 ## Measured baselines (historical, from this machine)
 
-The run archived in the old `docs/BENCHMARKS.md` was measured under
+The historical baseline run from this machine (partially archived under
+`benchmarks/results/2026-12-05_fair/`) was measured under
 high load (load ≈ 8) and software Vulkan, so **its absolute numbers are not a
 target**: they serve to compare apps and paths with each other under equal
 conditions. The structural readings that run left, which remain valid as method:

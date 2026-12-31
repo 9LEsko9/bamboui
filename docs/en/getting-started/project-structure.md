@@ -46,7 +46,8 @@ shaders/               WGSL: rect, text, image, tri
 examples/              apps completas que consumen la librería
 apps/devtools/         el binario del inspector
 port/                  proyecto separado: HTML/CSS → C++ (CLI bui)
-tools/                 bench.py, fairbench.sh, bake_glyph_atlas
+tools/                 bench.py, fairbench.sh, bambobench*.py, bake_glyph_atlas
+benchmarks/            comparison harness, competitor examples and archived results
 tests/                 text_break, hot_reload, repl_reload
 cmake/                 descubrimiento de componentes/anims, Dawn, vendoring, hot
 assets/                fuente Inter y recursos de los ejemplos
@@ -75,6 +76,8 @@ The complete path is in [Architecture overview](../architecture/overview.md).
 | `examples/discord_example/` | A multi-column app (servers/channel/chat) with its own theme. |
 | `examples/border_resize/` | Minimal resize: two panels and a hairline. |
 | `examples/font_test/` | Font harness: reads `FONT_FAMILY`/`FONT_FILE`/`FONT_CSS_URL` from the environment, scans system fonts, and shows weight/emoji variants. |
+| `examples/random_bench/`, `examples/deep_tree_bench/` | Identical-scene apps paired with the egui/iced/Rune/GPUI examples under `benchmarks/competitors/`. |
+| `examples/bench_scene/` | Deterministic BamboBench scenes selected with `BAMBOO_SCENE`; driven by `tools/bambobench.py`. |
 | `examples/layout_system/` (**absent in this tree**) | The example IDE that CMake would add (tabs, explorer, settings…) only if `app/main.cpp` existed; today its source is not in the repo and the target is not generated. |
 
 ## Next steps

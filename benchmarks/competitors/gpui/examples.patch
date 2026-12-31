@@ -1,0 +1,17 @@
+--- a/crates/gpui/Cargo.toml
++++ b/crates/gpui/Cargo.toml
+@@ -220,6 +220,14 @@ path = "examples/native_view_appkit_field.rs"
+ name = "hello_world"
+ path = "examples/hello_world.rs"
+ 
++[[example]]
++name = "random_bench"
++path = "examples/random_bench.rs"
++
++[[example]]
++name = "deep_tree_bench"
++path = "examples/deep_tree_bench.rs"
++
+ [[example]]
+ name = "move_entity_between_windows"
+ path = "examples/move_entity_between_windows.rs"

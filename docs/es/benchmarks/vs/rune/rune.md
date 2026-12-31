@@ -171,7 +171,7 @@ Las dos apps renderizan la **misma escena determinista**:
   selección de ICD Vulkan en el árbol de trabajo. **Rune** se midió sobre el
   commit `9c66617` de la rama `dev` (proyecto **pre-release**, versión
   0.0.1). El ejemplo vive en
-  `/home/julian/Documentos/Proyectos/rune/examples/random_bench`.
+  `examples/random_bench`.
 - **Backend elegido en Rune:** Rune usa su propio runtime sobre `wgpu`/Vulkan
   en Linux. Su selección de adaptador reintenta con
   `ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER` cuando el adaptador conforme no
@@ -508,7 +508,7 @@ comportamiento por defecto para no alterar la app de referencia.
 
 ```bash
 # BamboUI
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_random_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_random_bench_example
@@ -521,7 +521,7 @@ BENCH_ANIM=1 ./build/bamboo_random_bench_example
 BAMBOO_VULKAN_ICD=0 BENCH_ANIM=1 ./build/bamboo_random_bench_example
 
 # Rune (repo oficial; commit medido 9c66617, rama dev, pre-release)
-cd /home/julian/Documentos/Proyectos/rune
+cd ../rune
 cargo build --release -p rune_random_bench
 BENCH_ANIM=1 ./target/release/rune_random_bench
 BENCH_ANIM=0 ./target/release/rune_random_bench
@@ -533,8 +533,8 @@ workspace; no toca el core de Rune). Usa `rust-toolchain.toml` (1.99.1), las
 features default de Rune y configura `CpuFirst::Off` en
 `examples/random_bench/src/main.rs` para render GPU directo. `RUNE_GPU_LOG=1`
 muestra el adaptador Vulkan elegido. Todas las cifras (esta corrida y la
-anterior con el loader completo) se midieron localmente con un harness de
-benchmark no incluido en este repositorio.
+anterior con el loader completo) se midieron localmente con el harness de benchmark
+versionado en `benchmarks/harness/` (ver `benchmarks/harness/README.md`).
 
 ## Ver también
 

@@ -169,7 +169,7 @@ Las dos apps renderizan la **misma escena determinista**:
   actualizaciones paint-only. **iced** se midió sobre el commit `1778a675` (11 de diciembre de
   2026) de la rama `main`, versión **0.15.0-dev** (el último tag publicado es
   0.14.0); el crate de benchmark vive en
-  `/home/julian/Documentos/Proyectos/iced/examples/random_bench`.
+  `examples/random_bench`.
 - **Backend elegido en iced:** `iced_wgpu` construye la instancia de `wgpu`
   30 con `InstanceFlags::empty()` en `wgpu/src/window/compositor.rs` y no
   expone un ajuste público para `ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER`. En
@@ -492,7 +492,7 @@ las features por defecto. Compilado con el perfil `release-opt` del repo
 
 ```bash
 # BamboUI
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_random_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_random_bench_example
@@ -505,7 +505,7 @@ BENCH_ANIM=1 ./build/bamboo_random_bench_example
 BAMBOO_VULKAN_ICD=0 BENCH_ANIM=1 ./build/bamboo_random_bench_example
 
 # iced (repo oficial; commit medido 1778a675, rama main 0.15.0-dev)
-cd /home/julian/Documentos/Proyectos/iced
+cd ../iced
 cargo build --release -p iced_random_bench
 BENCH_ANIM=1 ./target/release/iced_random_bench
 BENCH_ANIM=0 ./target/release/iced_random_bench
@@ -516,8 +516,8 @@ El crate de iced vive en `examples/random_bench/` dentro del repo
 features por defecto más `advanced`, `canvas` y `tokio`. El backend GL
 hardware (`Backend::Hardware(Api::OpenGL)`) está configurado en
 `examples/random_bench/src/main.rs`. Todas las cifras (esta corrida y la
-anterior con el loader completo) se midieron localmente con un harness de
-benchmark no incluido en este repositorio.
+anterior con el loader completo) se midieron localmente con el harness de benchmark
+versionado en `benchmarks/harness/` (ver `benchmarks/harness/README.md`).
 
 ## Ver también
 

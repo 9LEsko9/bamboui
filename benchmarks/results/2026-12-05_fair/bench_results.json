@@ -1,0 +1,1946 @@
+{
+  "apps": {
+    "bamboo_border_resize_example": {
+      "wgsl": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 255.93,
+            "glfw_ms": 23.13,
+            "text_ms": 2.41,
+            "components_ms": 2.33,
+            "build_ms": 0.31,
+            "layout_ms": 0.34,
+            "gpu_ms": 149.58,
+            "device_ms": 94.95,
+            "surface_ms": 2.29,
+            "pipelines_ms": 60.67,
+            "draw_ms": 26.73,
+            "cpu_ms": 243.24,
+            "nodes": 9,
+            "draw_calls": 2,
+            "rects": 4,
+            "glyphs": 79,
+            "images": 0,
+            "gpu_bytes_uploaded": 71424,
+            "gpu_textures": 1,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 134116,
+            "wall_cpu_ms": 230.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 263.79,
+            "glfw_ms": 28.63,
+            "text_ms": 0.33,
+            "components_ms": 0.75,
+            "build_ms": 0.05,
+            "layout_ms": 0.3,
+            "gpu_ms": 174.07,
+            "device_ms": 95.05,
+            "surface_ms": 6.11,
+            "pipelines_ms": 75.31,
+            "draw_ms": 27.6,
+            "cpu_ms": 230.59,
+            "nodes": 9,
+            "draw_calls": 2,
+            "rects": 4,
+            "glyphs": 79,
+            "images": 0,
+            "gpu_bytes_uploaded": 71424,
+            "gpu_textures": 1,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 134092,
+            "wall_cpu_ms": 250.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 248.97,
+            "glfw_ms": 36.16,
+            "text_ms": 1.0,
+            "components_ms": 1.22,
+            "build_ms": 0.08,
+            "layout_ms": 0.51,
+            "gpu_ms": 150.62,
+            "device_ms": 93.11,
+            "surface_ms": 3.01,
+            "pipelines_ms": 59.34,
+            "draw_ms": 26.79,
+            "cpu_ms": 227.67,
+            "nodes": 9,
+            "draw_calls": 2,
+            "rects": 4,
+            "glyphs": 79,
+            "images": 0,
+            "gpu_bytes_uploaded": 71424,
+            "gpu_textures": 1,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 134260,
+            "wall_cpu_ms": 250.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 248.97,
+            "median": 255.93,
+            "p95": 263.79,
+            "max": 263.79
+          },
+          "glfw_ms": {
+            "min": 23.13,
+            "median": 28.63,
+            "p95": 36.16,
+            "max": 36.16
+          },
+          "text_ms": {
+            "min": 0.33,
+            "median": 1.0,
+            "p95": 2.41,
+            "max": 2.41
+          },
+          "components_ms": {
+            "min": 0.75,
+            "median": 1.22,
+            "p95": 2.33,
+            "max": 2.33
+          },
+          "build_ms": {
+            "min": 0.05,
+            "median": 0.08,
+            "p95": 0.31,
+            "max": 0.31
+          },
+          "layout_ms": {
+            "min": 0.3,
+            "median": 0.34,
+            "p95": 0.51,
+            "max": 0.51
+          },
+          "gpu_ms": {
+            "min": 149.58,
+            "median": 150.62,
+            "p95": 174.07,
+            "max": 174.07
+          },
+          "device_ms": {
+            "min": 93.11,
+            "median": 94.95,
+            "p95": 95.05,
+            "max": 95.05
+          },
+          "surface_ms": {
+            "min": 2.29,
+            "median": 3.01,
+            "p95": 6.11,
+            "max": 6.11
+          },
+          "pipelines_ms": {
+            "min": 59.34,
+            "median": 60.67,
+            "p95": 75.31,
+            "max": 75.31
+          },
+          "draw_ms": {
+            "min": 26.73,
+            "median": 26.79,
+            "p95": 27.6,
+            "max": 27.6
+          },
+          "cpu_ms": {
+            "min": 227.67,
+            "median": 230.59,
+            "p95": 243.24,
+            "max": 243.24
+          },
+          "wall_cpu_ms": {
+            "min": 230.0,
+            "median": 250.0,
+            "p95": 250.0,
+            "max": 250.0
+          },
+          "peak_rss_kb": {
+            "min": 134092,
+            "median": 134116,
+            "p95": 134260,
+            "max": 134260
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 9,
+            "median": 9,
+            "p95": 9,
+            "max": 9
+          },
+          "draw_calls": {
+            "min": 2,
+            "median": 2,
+            "p95": 2,
+            "max": 2
+          },
+          "rects": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "glyphs": {
+            "min": 79,
+            "median": 79,
+            "p95": 79,
+            "max": 79
+          },
+          "images": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "gpu_bytes_uploaded": {
+            "min": 71424,
+            "median": 71424,
+            "p95": 71424,
+            "max": 71424
+          },
+          "gpu_textures": {
+            "min": 1,
+            "median": 1,
+            "p95": 1,
+            "max": 1
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      },
+      "spirv": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 428.49,
+            "glfw_ms": 28.67,
+            "text_ms": 0.4,
+            "components_ms": 1.15,
+            "build_ms": 0.06,
+            "layout_ms": 0.41,
+            "gpu_ms": 315.24,
+            "device_ms": 109.62,
+            "surface_ms": 14.01,
+            "pipelines_ms": 191.82,
+            "draw_ms": 40.05,
+            "cpu_ms": 283.64,
+            "nodes": 9,
+            "draw_calls": 2,
+            "rects": 4,
+            "glyphs": 79,
+            "images": 0,
+            "gpu_bytes_uploaded": 71424,
+            "gpu_textures": 1,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 135908,
+            "wall_cpu_ms": 300.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 349.87,
+            "glfw_ms": 39.43,
+            "text_ms": 1.05,
+            "components_ms": 0.83,
+            "build_ms": 0.07,
+            "layout_ms": 0.39,
+            "gpu_ms": 230.86,
+            "device_ms": 109.82,
+            "surface_ms": 3.2,
+            "pipelines_ms": 120.35,
+            "draw_ms": 35.95,
+            "cpu_ms": 271.18,
+            "nodes": 9,
+            "draw_calls": 2,
+            "rects": 4,
+            "glyphs": 79,
+            "images": 0,
+            "gpu_bytes_uploaded": 71424,
+            "gpu_textures": 1,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 135700,
+            "wall_cpu_ms": 260.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 438.54,
+            "glfw_ms": 115.16,
+            "text_ms": 2.53,
+            "components_ms": 2.81,
+            "build_ms": 0.1,
+            "layout_ms": 0.56,
+            "gpu_ms": 242.68,
+            "device_ms": 140.28,
+            "surface_ms": 3.76,
+            "pipelines_ms": 109.49,
+            "draw_ms": 26.48,
+            "cpu_ms": 273.57,
+            "nodes": 9,
+            "draw_calls": 2,
+            "rects": 4,
+            "glyphs": 79,
+            "images": 0,
+            "gpu_bytes_uploaded": 71424,
+            "gpu_textures": 1,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 135464,
+            "wall_cpu_ms": 260.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 349.87,
+            "median": 428.49,
+            "p95": 438.54,
+            "max": 438.54
+          },
+          "glfw_ms": {
+            "min": 28.67,
+            "median": 39.43,
+            "p95": 115.16,
+            "max": 115.16
+          },
+          "text_ms": {
+            "min": 0.4,
+            "median": 1.05,
+            "p95": 2.53,
+            "max": 2.53
+          },
+          "components_ms": {
+            "min": 0.83,
+            "median": 1.15,
+            "p95": 2.81,
+            "max": 2.81
+          },
+          "build_ms": {
+            "min": 0.06,
+            "median": 0.07,
+            "p95": 0.1,
+            "max": 0.1
+          },
+          "layout_ms": {
+            "min": 0.39,
+            "median": 0.41,
+            "p95": 0.56,
+            "max": 0.56
+          },
+          "gpu_ms": {
+            "min": 230.86,
+            "median": 242.68,
+            "p95": 315.24,
+            "max": 315.24
+          },
+          "device_ms": {
+            "min": 109.62,
+            "median": 109.82,
+            "p95": 140.28,
+            "max": 140.28
+          },
+          "surface_ms": {
+            "min": 3.2,
+            "median": 3.76,
+            "p95": 14.01,
+            "max": 14.01
+          },
+          "pipelines_ms": {
+            "min": 109.49,
+            "median": 120.35,
+            "p95": 191.82,
+            "max": 191.82
+          },
+          "draw_ms": {
+            "min": 26.48,
+            "median": 35.95,
+            "p95": 40.05,
+            "max": 40.05
+          },
+          "cpu_ms": {
+            "min": 271.18,
+            "median": 273.57,
+            "p95": 283.64,
+            "max": 283.64
+          },
+          "wall_cpu_ms": {
+            "min": 260.0,
+            "median": 260.0,
+            "p95": 300.0,
+            "max": 300.0
+          },
+          "peak_rss_kb": {
+            "min": 135464,
+            "median": 135700,
+            "p95": 135908,
+            "max": 135908
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 9,
+            "median": 9,
+            "p95": 9,
+            "max": 9
+          },
+          "draw_calls": {
+            "min": 2,
+            "median": 2,
+            "p95": 2,
+            "max": 2
+          },
+          "rects": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "glyphs": {
+            "min": 79,
+            "median": 79,
+            "p95": 79,
+            "max": 79
+          },
+          "images": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "gpu_bytes_uploaded": {
+            "min": 71424,
+            "median": 71424,
+            "p95": 71424,
+            "max": 71424
+          },
+          "gpu_textures": {
+            "min": 1,
+            "median": 1,
+            "p95": 1,
+            "max": 1
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      }
+    },
+    "bamboo_discord_example": {
+      "wgsl": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 717.93,
+            "glfw_ms": 67.72,
+            "text_ms": 1.34,
+            "components_ms": 3.42,
+            "build_ms": 4.38,
+            "layout_ms": 10.83,
+            "gpu_ms": 491.93,
+            "device_ms": 430.48,
+            "surface_ms": 3.75,
+            "pipelines_ms": 83.52,
+            "draw_ms": 90.52,
+            "cpu_ms": 344.03,
+            "nodes": 276,
+            "draw_calls": 16,
+            "rects": 63,
+            "glyphs": 1058,
+            "images": 30,
+            "gpu_bytes_uploaded": 972032,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 141224,
+            "wall_cpu_ms": 370.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 477.29,
+            "glfw_ms": 47.81,
+            "text_ms": 0.63,
+            "components_ms": 1.12,
+            "build_ms": 1.29,
+            "layout_ms": 13.37,
+            "gpu_ms": 261.49,
+            "device_ms": 158.16,
+            "surface_ms": 5.77,
+            "pipelines_ms": 112.85,
+            "draw_ms": 109.0,
+            "cpu_ms": 357.16,
+            "nodes": 276,
+            "draw_calls": 16,
+            "rects": 63,
+            "glyphs": 1058,
+            "images": 30,
+            "gpu_bytes_uploaded": 972032,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 141368,
+            "wall_cpu_ms": 350.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 653.59,
+            "glfw_ms": 90.36,
+            "text_ms": 1.87,
+            "components_ms": 3.37,
+            "build_ms": 3.0,
+            "layout_ms": 10.47,
+            "gpu_ms": 364.02,
+            "device_ms": 281.61,
+            "surface_ms": 10.57,
+            "pipelines_ms": 98.23,
+            "draw_ms": 123.7,
+            "cpu_ms": 354.73,
+            "nodes": 276,
+            "draw_calls": 16,
+            "rects": 63,
+            "glyphs": 1058,
+            "images": 30,
+            "gpu_bytes_uploaded": 972032,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 141172,
+            "wall_cpu_ms": 380.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 477.29,
+            "median": 653.59,
+            "p95": 717.93,
+            "max": 717.93
+          },
+          "glfw_ms": {
+            "min": 47.81,
+            "median": 67.72,
+            "p95": 90.36,
+            "max": 90.36
+          },
+          "text_ms": {
+            "min": 0.63,
+            "median": 1.34,
+            "p95": 1.87,
+            "max": 1.87
+          },
+          "components_ms": {
+            "min": 1.12,
+            "median": 3.37,
+            "p95": 3.42,
+            "max": 3.42
+          },
+          "build_ms": {
+            "min": 1.29,
+            "median": 3.0,
+            "p95": 4.38,
+            "max": 4.38
+          },
+          "layout_ms": {
+            "min": 10.47,
+            "median": 10.83,
+            "p95": 13.37,
+            "max": 13.37
+          },
+          "gpu_ms": {
+            "min": 261.49,
+            "median": 364.02,
+            "p95": 491.93,
+            "max": 491.93
+          },
+          "device_ms": {
+            "min": 158.16,
+            "median": 281.61,
+            "p95": 430.48,
+            "max": 430.48
+          },
+          "surface_ms": {
+            "min": 3.75,
+            "median": 5.77,
+            "p95": 10.57,
+            "max": 10.57
+          },
+          "pipelines_ms": {
+            "min": 83.52,
+            "median": 98.23,
+            "p95": 112.85,
+            "max": 112.85
+          },
+          "draw_ms": {
+            "min": 90.52,
+            "median": 109.0,
+            "p95": 123.7,
+            "max": 123.7
+          },
+          "cpu_ms": {
+            "min": 344.03,
+            "median": 354.73,
+            "p95": 357.16,
+            "max": 357.16
+          },
+          "wall_cpu_ms": {
+            "min": 350.0,
+            "median": 370.0,
+            "p95": 380.0,
+            "max": 380.0
+          },
+          "peak_rss_kb": {
+            "min": 141172,
+            "median": 141224,
+            "p95": 141368,
+            "max": 141368
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 276,
+            "median": 276,
+            "p95": 276,
+            "max": 276
+          },
+          "draw_calls": {
+            "min": 16,
+            "median": 16,
+            "p95": 16,
+            "max": 16
+          },
+          "rects": {
+            "min": 63,
+            "median": 63,
+            "p95": 63,
+            "max": 63
+          },
+          "glyphs": {
+            "min": 1058,
+            "median": 1058,
+            "p95": 1058,
+            "max": 1058
+          },
+          "images": {
+            "min": 30,
+            "median": 30,
+            "p95": 30,
+            "max": 30
+          },
+          "gpu_bytes_uploaded": {
+            "min": 972032,
+            "median": 972032,
+            "p95": 972032,
+            "max": 972032
+          },
+          "gpu_textures": {
+            "min": 2,
+            "median": 2,
+            "p95": 2,
+            "max": 2
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      },
+      "spirv": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 438.79,
+            "glfw_ms": 52.38,
+            "text_ms": 0.97,
+            "components_ms": 1.18,
+            "build_ms": 1.35,
+            "layout_ms": 17.41,
+            "gpu_ms": 242.08,
+            "device_ms": 170.42,
+            "surface_ms": 8.86,
+            "pipelines_ms": 87.25,
+            "draw_ms": 85.34,
+            "cpu_ms": 335.77,
+            "nodes": 276,
+            "draw_calls": 16,
+            "rects": 63,
+            "glyphs": 1058,
+            "images": 30,
+            "gpu_bytes_uploaded": 972032,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 142908,
+            "wall_cpu_ms": 390.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 1106.17,
+            "glfw_ms": 131.21,
+            "text_ms": 3.91,
+            "components_ms": 6.58,
+            "build_ms": 1.25,
+            "layout_ms": 62.16,
+            "gpu_ms": 564.2,
+            "device_ms": 270.25,
+            "surface_ms": 8.73,
+            "pipelines_ms": 356.68,
+            "draw_ms": 249.28,
+            "cpu_ms": 403.56,
+            "nodes": 276,
+            "draw_calls": 16,
+            "rects": 63,
+            "glyphs": 1058,
+            "images": 30,
+            "gpu_bytes_uploaded": 972032,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 142536,
+            "wall_cpu_ms": 430.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 1193.48,
+            "glfw_ms": 60.8,
+            "text_ms": 15.6,
+            "components_ms": 1.32,
+            "build_ms": 8.6,
+            "layout_ms": 10.35,
+            "gpu_ms": 741.08,
+            "device_ms": 336.68,
+            "surface_ms": 51.1,
+            "pipelines_ms": 399.11,
+            "draw_ms": 279.99,
+            "cpu_ms": 403.62,
+            "nodes": 276,
+            "draw_calls": 16,
+            "rects": 63,
+            "glyphs": 1058,
+            "images": 30,
+            "gpu_bytes_uploaded": 972032,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 142832,
+            "wall_cpu_ms": 480.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 438.79,
+            "median": 1106.17,
+            "p95": 1193.48,
+            "max": 1193.48
+          },
+          "glfw_ms": {
+            "min": 52.38,
+            "median": 60.8,
+            "p95": 131.21,
+            "max": 131.21
+          },
+          "text_ms": {
+            "min": 0.97,
+            "median": 3.91,
+            "p95": 15.6,
+            "max": 15.6
+          },
+          "components_ms": {
+            "min": 1.18,
+            "median": 1.32,
+            "p95": 6.58,
+            "max": 6.58
+          },
+          "build_ms": {
+            "min": 1.25,
+            "median": 1.35,
+            "p95": 8.6,
+            "max": 8.6
+          },
+          "layout_ms": {
+            "min": 10.35,
+            "median": 17.41,
+            "p95": 62.16,
+            "max": 62.16
+          },
+          "gpu_ms": {
+            "min": 242.08,
+            "median": 564.2,
+            "p95": 741.08,
+            "max": 741.08
+          },
+          "device_ms": {
+            "min": 170.42,
+            "median": 270.25,
+            "p95": 336.68,
+            "max": 336.68
+          },
+          "surface_ms": {
+            "min": 8.73,
+            "median": 8.86,
+            "p95": 51.1,
+            "max": 51.1
+          },
+          "pipelines_ms": {
+            "min": 87.25,
+            "median": 356.68,
+            "p95": 399.11,
+            "max": 399.11
+          },
+          "draw_ms": {
+            "min": 85.34,
+            "median": 249.28,
+            "p95": 279.99,
+            "max": 279.99
+          },
+          "cpu_ms": {
+            "min": 335.77,
+            "median": 403.56,
+            "p95": 403.62,
+            "max": 403.62
+          },
+          "wall_cpu_ms": {
+            "min": 390.0,
+            "median": 430.0,
+            "p95": 480.0,
+            "max": 480.0
+          },
+          "peak_rss_kb": {
+            "min": 142536,
+            "median": 142832,
+            "p95": 142908,
+            "max": 142908
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 276,
+            "median": 276,
+            "p95": 276,
+            "max": 276
+          },
+          "draw_calls": {
+            "min": 16,
+            "median": 16,
+            "p95": 16,
+            "max": 16
+          },
+          "rects": {
+            "min": 63,
+            "median": 63,
+            "p95": 63,
+            "max": 63
+          },
+          "glyphs": {
+            "min": 1058,
+            "median": 1058,
+            "p95": 1058,
+            "max": 1058
+          },
+          "images": {
+            "min": 30,
+            "median": 30,
+            "p95": 30,
+            "max": 30
+          },
+          "gpu_bytes_uploaded": {
+            "min": 972032,
+            "median": 972032,
+            "p95": 972032,
+            "max": 972032
+          },
+          "gpu_textures": {
+            "min": 2,
+            "median": 2,
+            "p95": 2,
+            "max": 2
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      }
+    },
+    "bamboo_layout_system_example": {
+      "wgsl": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 798.73,
+            "glfw_ms": 155.52,
+            "text_ms": 2.04,
+            "components_ms": 1.27,
+            "build_ms": 56.48,
+            "layout_ms": 5.33,
+            "gpu_ms": 393.47,
+            "device_ms": 296.65,
+            "surface_ms": 36.51,
+            "pipelines_ms": 127.71,
+            "draw_ms": 141.1,
+            "cpu_ms": 324.84,
+            "nodes": 800,
+            "draw_calls": 5,
+            "rects": 120,
+            "glyphs": 557,
+            "images": 91,
+            "gpu_bytes_uploaded": 515584,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 155992,
+            "wall_cpu_ms": 440.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 1292.85,
+            "glfw_ms": 204.54,
+            "text_ms": 8.5,
+            "components_ms": 1.21,
+            "build_ms": 196.83,
+            "layout_ms": 38.6,
+            "gpu_ms": 538.92,
+            "device_ms": 465.9,
+            "surface_ms": 30.24,
+            "pipelines_ms": 322.21,
+            "draw_ms": 204.71,
+            "cpu_ms": 329.35,
+            "nodes": 800,
+            "draw_calls": 5,
+            "rects": 120,
+            "glyphs": 557,
+            "images": 91,
+            "gpu_bytes_uploaded": 515584,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 0,
+            "wall_cpu_ms": 1160.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 561.24,
+            "glfw_ms": 83.19,
+            "text_ms": 4.18,
+            "components_ms": 1.29,
+            "build_ms": 74.96,
+            "layout_ms": 16.03,
+            "gpu_ms": 261.64,
+            "device_ms": 263.78,
+            "surface_ms": 7.1,
+            "pipelines_ms": 98.34,
+            "draw_ms": 84.26,
+            "cpu_ms": 327.29,
+            "nodes": 800,
+            "draw_calls": 5,
+            "rects": 120,
+            "glyphs": 557,
+            "images": 91,
+            "gpu_bytes_uploaded": 515584,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 137268,
+            "wall_cpu_ms": 320.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 561.24,
+            "median": 798.73,
+            "p95": 1292.85,
+            "max": 1292.85
+          },
+          "glfw_ms": {
+            "min": 83.19,
+            "median": 155.52,
+            "p95": 204.54,
+            "max": 204.54
+          },
+          "text_ms": {
+            "min": 2.04,
+            "median": 4.18,
+            "p95": 8.5,
+            "max": 8.5
+          },
+          "components_ms": {
+            "min": 1.21,
+            "median": 1.27,
+            "p95": 1.29,
+            "max": 1.29
+          },
+          "build_ms": {
+            "min": 56.48,
+            "median": 74.96,
+            "p95": 196.83,
+            "max": 196.83
+          },
+          "layout_ms": {
+            "min": 5.33,
+            "median": 16.03,
+            "p95": 38.6,
+            "max": 38.6
+          },
+          "gpu_ms": {
+            "min": 261.64,
+            "median": 393.47,
+            "p95": 538.92,
+            "max": 538.92
+          },
+          "device_ms": {
+            "min": 263.78,
+            "median": 296.65,
+            "p95": 465.9,
+            "max": 465.9
+          },
+          "surface_ms": {
+            "min": 7.1,
+            "median": 30.24,
+            "p95": 36.51,
+            "max": 36.51
+          },
+          "pipelines_ms": {
+            "min": 98.34,
+            "median": 127.71,
+            "p95": 322.21,
+            "max": 322.21
+          },
+          "draw_ms": {
+            "min": 84.26,
+            "median": 141.1,
+            "p95": 204.71,
+            "max": 204.71
+          },
+          "cpu_ms": {
+            "min": 324.84,
+            "median": 327.29,
+            "p95": 329.35,
+            "max": 329.35
+          },
+          "wall_cpu_ms": {
+            "min": 320.0,
+            "median": 440.0,
+            "p95": 1160.0,
+            "max": 1160.0
+          },
+          "peak_rss_kb": {
+            "min": 0,
+            "median": 137268,
+            "p95": 155992,
+            "max": 155992
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 800,
+            "median": 800,
+            "p95": 800,
+            "max": 800
+          },
+          "draw_calls": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "rects": {
+            "min": 120,
+            "median": 120,
+            "p95": 120,
+            "max": 120
+          },
+          "glyphs": {
+            "min": 557,
+            "median": 557,
+            "p95": 557,
+            "max": 557
+          },
+          "images": {
+            "min": 91,
+            "median": 91,
+            "p95": 91,
+            "max": 91
+          },
+          "gpu_bytes_uploaded": {
+            "min": 515584,
+            "median": 515584,
+            "p95": 515584,
+            "max": 515584
+          },
+          "gpu_textures": {
+            "min": 2,
+            "median": 2,
+            "p95": 2,
+            "max": 2
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      },
+      "spirv": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 703.23,
+            "glfw_ms": 109.91,
+            "text_ms": 0.44,
+            "components_ms": 3.35,
+            "build_ms": 94.95,
+            "layout_ms": 4.39,
+            "gpu_ms": 330.22,
+            "device_ms": 205.8,
+            "surface_ms": 6.08,
+            "pipelines_ms": 226.28,
+            "draw_ms": 102.15,
+            "cpu_ms": 372.13,
+            "nodes": 800,
+            "draw_calls": 5,
+            "rects": 120,
+            "glyphs": 557,
+            "images": 91,
+            "gpu_bytes_uploaded": 515584,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 157688,
+            "wall_cpu_ms": 490.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 640.57,
+            "glfw_ms": 123.65,
+            "text_ms": 2.2,
+            "components_ms": 1.24,
+            "build_ms": 64.28,
+            "layout_ms": 9.46,
+            "gpu_ms": 294.66,
+            "device_ms": 183.4,
+            "surface_ms": 9.96,
+            "pipelines_ms": 181.44,
+            "draw_ms": 99.27,
+            "cpu_ms": 371.56,
+            "nodes": 800,
+            "draw_calls": 5,
+            "rects": 120,
+            "glyphs": 557,
+            "images": 91,
+            "gpu_bytes_uploaded": 515584,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 157488,
+            "wall_cpu_ms": 510.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 889.11,
+            "glfw_ms": 119.96,
+            "text_ms": 0.54,
+            "components_ms": 3.08,
+            "build_ms": 93.43,
+            "layout_ms": 35.39,
+            "gpu_ms": 458.74,
+            "device_ms": 290.31,
+            "surface_ms": 15.02,
+            "pipelines_ms": 289.28,
+            "draw_ms": 120.14,
+            "cpu_ms": 369.82,
+            "nodes": 800,
+            "draw_calls": 5,
+            "rects": 120,
+            "glyphs": 557,
+            "images": 91,
+            "gpu_bytes_uploaded": 515584,
+            "gpu_textures": 2,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 138972,
+            "wall_cpu_ms": 360.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 640.57,
+            "median": 703.23,
+            "p95": 889.11,
+            "max": 889.11
+          },
+          "glfw_ms": {
+            "min": 109.91,
+            "median": 119.96,
+            "p95": 123.65,
+            "max": 123.65
+          },
+          "text_ms": {
+            "min": 0.44,
+            "median": 0.54,
+            "p95": 2.2,
+            "max": 2.2
+          },
+          "components_ms": {
+            "min": 1.24,
+            "median": 3.08,
+            "p95": 3.35,
+            "max": 3.35
+          },
+          "build_ms": {
+            "min": 64.28,
+            "median": 93.43,
+            "p95": 94.95,
+            "max": 94.95
+          },
+          "layout_ms": {
+            "min": 4.39,
+            "median": 9.46,
+            "p95": 35.39,
+            "max": 35.39
+          },
+          "gpu_ms": {
+            "min": 294.66,
+            "median": 330.22,
+            "p95": 458.74,
+            "max": 458.74
+          },
+          "device_ms": {
+            "min": 183.4,
+            "median": 205.8,
+            "p95": 290.31,
+            "max": 290.31
+          },
+          "surface_ms": {
+            "min": 6.08,
+            "median": 9.96,
+            "p95": 15.02,
+            "max": 15.02
+          },
+          "pipelines_ms": {
+            "min": 181.44,
+            "median": 226.28,
+            "p95": 289.28,
+            "max": 289.28
+          },
+          "draw_ms": {
+            "min": 99.27,
+            "median": 102.15,
+            "p95": 120.14,
+            "max": 120.14
+          },
+          "cpu_ms": {
+            "min": 369.82,
+            "median": 371.56,
+            "p95": 372.13,
+            "max": 372.13
+          },
+          "wall_cpu_ms": {
+            "min": 360.0,
+            "median": 490.0,
+            "p95": 510.0,
+            "max": 510.0
+          },
+          "peak_rss_kb": {
+            "min": 138972,
+            "median": 157488,
+            "p95": 157688,
+            "max": 157688
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 800,
+            "median": 800,
+            "p95": 800,
+            "max": 800
+          },
+          "draw_calls": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "rects": {
+            "min": 120,
+            "median": 120,
+            "p95": 120,
+            "max": 120
+          },
+          "glyphs": {
+            "min": 557,
+            "median": 557,
+            "p95": 557,
+            "max": 557
+          },
+          "images": {
+            "min": 91,
+            "median": 91,
+            "p95": 91,
+            "max": 91
+          },
+          "gpu_bytes_uploaded": {
+            "min": 515584,
+            "median": 515584,
+            "p95": 515584,
+            "max": 515584
+          },
+          "gpu_textures": {
+            "min": 2,
+            "median": 2,
+            "p95": 2,
+            "max": 2
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      }
+    },
+    "bamboo_text_example": {
+      "wgsl": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 1199.82,
+            "glfw_ms": 59.75,
+            "text_ms": 0.96,
+            "components_ms": 1.07,
+            "build_ms": 9.49,
+            "layout_ms": 8.03,
+            "gpu_ms": 616.65,
+            "device_ms": 521.02,
+            "surface_ms": 16.26,
+            "pipelines_ms": 190.99,
+            "draw_ms": 316.11,
+            "cpu_ms": 406.09,
+            "nodes": 368,
+            "draw_calls": 8,
+            "rects": 16,
+            "glyphs": 324,
+            "images": 5,
+            "gpu_bytes_uploaded": 20772864,
+            "gpu_textures": 29,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 167328,
+            "wall_cpu_ms": 740.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 652.37,
+            "glfw_ms": 131.13,
+            "text_ms": 7.21,
+            "components_ms": 1.35,
+            "build_ms": 7.06,
+            "layout_ms": 10.17,
+            "gpu_ms": 193.85,
+            "device_ms": 186.85,
+            "surface_ms": 8.28,
+            "pipelines_ms": 100.93,
+            "draw_ms": 180.89,
+            "cpu_ms": 455.42,
+            "nodes": 368,
+            "draw_calls": 8,
+            "rects": 16,
+            "glyphs": 324,
+            "images": 5,
+            "gpu_bytes_uploaded": 20772864,
+            "gpu_textures": 29,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 164804,
+            "wall_cpu_ms": 2640.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 486.17,
+            "glfw_ms": 64.47,
+            "text_ms": 1.94,
+            "components_ms": 1.11,
+            "build_ms": 4.85,
+            "layout_ms": 9.62,
+            "gpu_ms": 201.05,
+            "device_ms": 127.2,
+            "surface_ms": 14.88,
+            "pipelines_ms": 82.21,
+            "draw_ms": 146.18,
+            "cpu_ms": 425.22,
+            "nodes": 368,
+            "draw_calls": 8,
+            "rects": 16,
+            "glyphs": 324,
+            "images": 5,
+            "gpu_bytes_uploaded": 20772864,
+            "gpu_textures": 29,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 169104,
+            "wall_cpu_ms": 730.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 486.17,
+            "median": 652.37,
+            "p95": 1199.82,
+            "max": 1199.82
+          },
+          "glfw_ms": {
+            "min": 59.75,
+            "median": 64.47,
+            "p95": 131.13,
+            "max": 131.13
+          },
+          "text_ms": {
+            "min": 0.96,
+            "median": 1.94,
+            "p95": 7.21,
+            "max": 7.21
+          },
+          "components_ms": {
+            "min": 1.07,
+            "median": 1.11,
+            "p95": 1.35,
+            "max": 1.35
+          },
+          "build_ms": {
+            "min": 4.85,
+            "median": 7.06,
+            "p95": 9.49,
+            "max": 9.49
+          },
+          "layout_ms": {
+            "min": 8.03,
+            "median": 9.62,
+            "p95": 10.17,
+            "max": 10.17
+          },
+          "gpu_ms": {
+            "min": 193.85,
+            "median": 201.05,
+            "p95": 616.65,
+            "max": 616.65
+          },
+          "device_ms": {
+            "min": 127.2,
+            "median": 186.85,
+            "p95": 521.02,
+            "max": 521.02
+          },
+          "surface_ms": {
+            "min": 8.28,
+            "median": 14.88,
+            "p95": 16.26,
+            "max": 16.26
+          },
+          "pipelines_ms": {
+            "min": 82.21,
+            "median": 100.93,
+            "p95": 190.99,
+            "max": 190.99
+          },
+          "draw_ms": {
+            "min": 146.18,
+            "median": 180.89,
+            "p95": 316.11,
+            "max": 316.11
+          },
+          "cpu_ms": {
+            "min": 406.09,
+            "median": 425.22,
+            "p95": 455.42,
+            "max": 455.42
+          },
+          "wall_cpu_ms": {
+            "min": 730.0,
+            "median": 740.0,
+            "p95": 2640.0,
+            "max": 2640.0
+          },
+          "peak_rss_kb": {
+            "min": 164804,
+            "median": 167328,
+            "p95": 169104,
+            "max": 169104
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 368,
+            "median": 368,
+            "p95": 368,
+            "max": 368
+          },
+          "draw_calls": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          },
+          "rects": {
+            "min": 16,
+            "median": 16,
+            "p95": 16,
+            "max": 16
+          },
+          "glyphs": {
+            "min": 324,
+            "median": 324,
+            "p95": 324,
+            "max": 324
+          },
+          "images": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_bytes_uploaded": {
+            "min": 20772864,
+            "median": 20772864,
+            "p95": 20772864,
+            "max": 20772864
+          },
+          "gpu_textures": {
+            "min": 29,
+            "median": 29,
+            "p95": 29,
+            "max": 29
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      },
+      "spirv": {
+        "label": "warm",
+        "runs": [
+          {
+            "event": "startup",
+            "total_ms": 779.9,
+            "glfw_ms": 104.71,
+            "text_ms": 4.32,
+            "components_ms": 1.23,
+            "build_ms": 22.15,
+            "layout_ms": 32.99,
+            "gpu_ms": 270.02,
+            "device_ms": 218.01,
+            "surface_ms": 5.36,
+            "pipelines_ms": 155.7,
+            "draw_ms": 255.56,
+            "cpu_ms": 438.24,
+            "nodes": 368,
+            "draw_calls": 8,
+            "rects": 16,
+            "glyphs": 324,
+            "images": 5,
+            "gpu_bytes_uploaded": 20772864,
+            "gpu_textures": 29,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 170836,
+            "wall_cpu_ms": 430.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 695.47,
+            "glfw_ms": 80.04,
+            "text_ms": 1.03,
+            "components_ms": 1.29,
+            "build_ms": 12.38,
+            "layout_ms": 20.29,
+            "gpu_ms": 277.85,
+            "device_ms": 237.87,
+            "surface_ms": 7.33,
+            "pipelines_ms": 134.9,
+            "draw_ms": 196.52,
+            "cpu_ms": 469.06,
+            "nodes": 368,
+            "draw_calls": 8,
+            "rects": 16,
+            "glyphs": 324,
+            "images": 5,
+            "gpu_bytes_uploaded": 20772864,
+            "gpu_textures": 29,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 168316,
+            "wall_cpu_ms": 460.0,
+            "gpu_rss_mb": 0
+          },
+          {
+            "event": "startup",
+            "total_ms": 579.66,
+            "glfw_ms": 40.13,
+            "text_ms": 0.72,
+            "components_ms": 1.13,
+            "build_ms": 6.53,
+            "layout_ms": 6.91,
+            "gpu_ms": 231.42,
+            "device_ms": 123.64,
+            "surface_ms": 5.86,
+            "pipelines_ms": 153.14,
+            "draw_ms": 202.0,
+            "cpu_ms": 468.54,
+            "nodes": 368,
+            "draw_calls": 8,
+            "rects": 16,
+            "glyphs": 324,
+            "images": 5,
+            "gpu_bytes_uploaded": 20772864,
+            "gpu_textures": 29,
+            "gpu_buffers": 5,
+            "gpu_pipelines": 4,
+            "gpu_shader_modules": 8,
+            "peak_rss_kb": 169592,
+            "wall_cpu_ms": 460.0,
+            "gpu_rss_mb": 0
+          }
+        ],
+        "summary": {
+          "total_ms": {
+            "min": 579.66,
+            "median": 695.47,
+            "p95": 779.9,
+            "max": 779.9
+          },
+          "glfw_ms": {
+            "min": 40.13,
+            "median": 80.04,
+            "p95": 104.71,
+            "max": 104.71
+          },
+          "text_ms": {
+            "min": 0.72,
+            "median": 1.03,
+            "p95": 4.32,
+            "max": 4.32
+          },
+          "components_ms": {
+            "min": 1.13,
+            "median": 1.23,
+            "p95": 1.29,
+            "max": 1.29
+          },
+          "build_ms": {
+            "min": 6.53,
+            "median": 12.38,
+            "p95": 22.15,
+            "max": 22.15
+          },
+          "layout_ms": {
+            "min": 6.91,
+            "median": 20.29,
+            "p95": 32.99,
+            "max": 32.99
+          },
+          "gpu_ms": {
+            "min": 231.42,
+            "median": 270.02,
+            "p95": 277.85,
+            "max": 277.85
+          },
+          "device_ms": {
+            "min": 123.64,
+            "median": 218.01,
+            "p95": 237.87,
+            "max": 237.87
+          },
+          "surface_ms": {
+            "min": 5.36,
+            "median": 5.86,
+            "p95": 7.33,
+            "max": 7.33
+          },
+          "pipelines_ms": {
+            "min": 134.9,
+            "median": 153.14,
+            "p95": 155.7,
+            "max": 155.7
+          },
+          "draw_ms": {
+            "min": 196.52,
+            "median": 202.0,
+            "p95": 255.56,
+            "max": 255.56
+          },
+          "cpu_ms": {
+            "min": 438.24,
+            "median": 468.54,
+            "p95": 469.06,
+            "max": 469.06
+          },
+          "wall_cpu_ms": {
+            "min": 430.0,
+            "median": 460.0,
+            "p95": 460.0,
+            "max": 460.0
+          },
+          "peak_rss_kb": {
+            "min": 168316,
+            "median": 169592,
+            "p95": 170836,
+            "max": 170836
+          },
+          "gpu_rss_mb": {
+            "min": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "nodes": {
+            "min": 368,
+            "median": 368,
+            "p95": 368,
+            "max": 368
+          },
+          "draw_calls": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          },
+          "rects": {
+            "min": 16,
+            "median": 16,
+            "p95": 16,
+            "max": 16
+          },
+          "glyphs": {
+            "min": 324,
+            "median": 324,
+            "p95": 324,
+            "max": 324
+          },
+          "images": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_bytes_uploaded": {
+            "min": 20772864,
+            "median": 20772864,
+            "p95": 20772864,
+            "max": 20772864
+          },
+          "gpu_textures": {
+            "min": 29,
+            "median": 29,
+            "p95": 29,
+            "max": 29
+          },
+          "gpu_buffers": {
+            "min": 5,
+            "median": 5,
+            "p95": 5,
+            "max": 5
+          },
+          "gpu_pipelines": {
+            "min": 4,
+            "median": 4,
+            "p95": 4,
+            "max": 4
+          },
+          "gpu_shader_modules": {
+            "min": 8,
+            "median": 8,
+            "p95": 8,
+            "max": 8
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "cold": "first launch; --drop-caches for a true cold read",
+    "warm": "later launches with OS caches warm",
+    "wgsl": "runtime WGSL compilation (default)",
+    "spirv": "build-time SPIR-V via BAMBOO_SPIRV=1"
+  }
+}

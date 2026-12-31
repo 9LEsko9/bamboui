@@ -805,11 +805,10 @@ add_custom_command(TARGET bamboo_text_example POST_BUILD
     COMMENT "Copying BamboUI assets")
 
 # ── Wise port (hot reload) ────────────────────────────────────────────────
-# The generated page is a normal view source. Point BAMBOO_WISE_PAGE at the
-# file the porter writes to get F5 reloads while iterating on the port.
-set(BAMBOO_WISE_PAGE
-    "/home/julian/Descargas/wise_port/page_port.cpp"
-    CACHE FILEPATH "Generated page_port.cpp for the Wise hot-reload example")
+# The generated page is a normal view source. Pass -DBAMBOO_WISE_PAGE=<file>
+# pointing at the file the porter writes to get F5 reloads while iterating.
+set(BAMBOO_WISE_PAGE "" CACHE FILEPATH
+    "Optional generated page_port.cpp for the Wise hot-reload example")
 if(BAMBOO_HOT AND EXISTS "${BAMBOO_WISE_PAGE}")
     add_executable(bamboo_wise_port
         examples/wise_port/main.cpp
@@ -887,6 +886,18 @@ add_custom_command(TARGET bamboo_deep_tree_bench_example POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets"
         "$<TARGET_FILE_DIR:bamboo_deep_tree_bench_example>/assets"
+    COMMENT "Copying BamboUI assets")
+
+# ── Deterministic benchmark scenes (BamboBench suites) ───────────────────
+# One binary with deterministic scenes (empty/cards/text/rows/editor/mixed/
+# modal/blur/hover/stress) driven by BAMBOO_SCENE. tools/bambobench.py runs it
+# and reads the per-frame trace added to the bench layer.
+add_executable(bamboo_bench_scene examples/bench_scene/main.cpp)
+target_link_libraries(bamboo_bench_scene PRIVATE bamboo)
+add_custom_command(TARGET bamboo_bench_scene POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+        "$<TARGET_FILE_DIR:bamboo_bench_scene>/assets"
     COMMENT "Copying BamboUI assets")
 
 # ── Snake example (playable game with public APIs) ───────────────────────
@@ -1014,11 +1025,12 @@ target_link_libraries(bamboo_anim_css2json PRIVATE bamboo)
 # ── Tree-sitter runtime + C++ grammar (ported from InnertaEngine) ──────────
 set(BAMBOO_TREESITTER_ROOT "" CACHE PATH
     "Directory containing tree-sitter/ and tree-sitter-cpp/")
-set(INNERTA_DEPS /home/julian/Documentos/Proyectos/InnertaEngine/InnertaEngine-Linux/deps)
+set(INNERTA_DEPS "" CACHE PATH
+    "Optional InnertaEngine deps directory (legacy tree-sitter source)")
 if(BAMBOO_TREESITTER_ROOT AND EXISTS "${BAMBOO_TREESITTER_ROOT}/tree-sitter/lib/src/lib.c")
     set(_bamboo_ts_dir "${BAMBOO_TREESITTER_ROOT}/tree-sitter")
     set(_bamboo_ts_cpp_dir "${BAMBOO_TREESITTER_ROOT}/tree-sitter-cpp")
-elseif(EXISTS "${INNERTA_DEPS}/tree-sitter/lib/src/lib.c")
+elseif(INNERTA_DEPS AND EXISTS "${INNERTA_DEPS}/tree-sitter/lib/src/lib.c")
     set(_bamboo_ts_dir "${INNERTA_DEPS}/tree-sitter")
     set(_bamboo_ts_cpp_dir "${INNERTA_DEPS}/languages/tree-sitter-cpp")
 elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tree-sitter/lib/src/lib.c" AND
@@ -1557,6 +1569,7 @@ if(BAMBOO_NATIVE_WINDOWS)
         bamboo_border_resize_example
         bamboo_random_bench_example
         bamboo_deep_tree_bench_example
+        bamboo_bench_scene
         bamboo_dynamic_texture_example
         bamboo_snake_example
         bamboo_font_test_example

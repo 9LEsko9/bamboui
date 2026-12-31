@@ -82,4 +82,93 @@ void report(const Snapshot& s) {
     if (std::getenv("BAMBOO_BENCH")) std::fprintf(stderr, "%s", line);
 }
 
+// ── Frame trace ─────────────────────────────────────────────────────────────
+namespace {
+
+struct PendingEvent {
+    bool active = false;
+    int kind = -1;
+    std::chrono::steady_clock::time_point at{};
+};
+
+PendingEvent g_pending_input;
+PendingEvent g_pending_hover;
+std::chrono::steady_clock::time_point g_frame_origin;
+uint64_t g_frame_seq = 0;
+
+double ms_since(const std::chrono::steady_clock::time_point& at) {
+    return std::chrono::duration<double, std::milli>(
+               std::chrono::steady_clock::now() - at)
+        .count();
+}
+
+} // namespace
+
+bool frame_log_enabled() {
+    static const bool enabled = [] {
+        const char* path = std::getenv("BAMBOO_BENCH_FRAMES");
+        return path != nullptr && *path != '\0';
+    }();
+    return enabled;
+}
+
+void input_event(int kind) {
+    if (!frame_log_enabled()) return;
+    if (g_frame_origin.time_since_epoch().count() == 0) {
+        g_frame_origin = std::chrono::steady_clock::now();
+    }
+    if (!g_pending_input.active) {
+        g_pending_input.active = true;
+        g_pending_input.kind = kind;
+        g_pending_input.at = std::chrono::steady_clock::now();
+    }
+}
+
+void hover_event() {
+    if (!frame_log_enabled()) return;
+    g_pending_hover.active = true;
+    g_pending_hover.at = std::chrono::steady_clock::now();
+}
+
+void frame_event(double total_ms, double build_ms, double layout_ms,
+                 double paint_ms, double present_ms, uint64_t nodes,
+                 uint64_t draw_calls) {
+    if (!frame_log_enabled()) return;
+    const char* path = std::getenv("BAMBOO_BENCH_FRAMES");
+    if (path == nullptr || *path == '\0') return;
+    if (g_frame_origin.time_since_epoch().count() == 0) {
+        g_frame_origin = std::chrono::steady_clock::now();
+    }
+
+    const double t_ms = std::chrono::duration<double, std::milli>(
+                            std::chrono::steady_clock::now() - g_frame_origin)
+                            .count();
+    double input_ms = -1.0;
+    int input_kind = -1;
+    if (g_pending_input.active) {
+        input_ms = ms_since(g_pending_input.at);
+        input_kind = g_pending_input.kind;
+        g_pending_input = PendingEvent{};
+    }
+    double hover_ms = -1.0;
+    if (g_pending_hover.active) {
+        hover_ms = ms_since(g_pending_hover.at);
+        g_pending_hover = PendingEvent{};
+    }
+
+    std::ofstream out(path, std::ios::app);
+    if (!out) return;
+    char line[512];
+    std::snprintf(line, sizeof(line),
+                  "{\"event\":\"frame\",\"seq\":%llu,\"t_ms\":%.3f,"
+                  "\"total_ms\":%.3f,\"build_ms\":%.3f,\"layout_ms\":%.3f,"
+                  "\"paint_ms\":%.3f,\"present_ms\":%.3f,\"nodes\":%llu,"
+                  "\"draws\":%llu,\"input_ms\":%.3f,\"input_kind\":%d,"
+                  "\"hover_ms\":%.3f}\n",
+                  (unsigned long long)++g_frame_seq, t_ms, total_ms, build_ms,
+                  layout_ms, paint_ms, present_ms, (unsigned long long)nodes,
+                  (unsigned long long)draw_calls, input_ms, input_kind, hover_ms);
+    out << line;
+}
+
 } // namespace bamboo::bench

@@ -101,6 +101,21 @@ Counters& counters();
 // file named by BAMBOO_BENCH_OUT. Called once, on the first presented frame.
 void report(const Snapshot& snapshot);
 
+// ── Frame trace (benchmark suites) ───────────────────────────────────────
+// BAMBOO_BENCH_FRAMES=<path> appends one JSON object per presented frame:
+// the frame's own build/layout/paint/present times, node/draw counts, and the
+// input→present latency of the event that triggered it. Zero cost when the
+// variable is unset (one branch per event). Written on the UI thread only.
+bool frame_log_enabled();
+// 0 = pointer move, 1 = mouse button, 2 = key, 3 = wheel.
+void input_event(int kind);
+// Records when the hover target changes, so the frame that paints it reports
+// its own hover→present latency independently from the raw move.
+void hover_event();
+void frame_event(double total_ms, double build_ms, double layout_ms,
+                 double paint_ms, double present_ms, uint64_t nodes,
+                 uint64_t draw_calls);
+
 // Reads VmHWM from /proc/self/status. Returns 0 on non-Linux systems.
 uint64_t peak_rss_kb();
 

@@ -371,7 +371,8 @@ int main() {
 
     // ── Images: local/SVG/portrait/caption/policy/loader/embed ──────────────
     {
-        const std::string dir = "/tmp/opencode/markdown_ui_assets";
+        const std::string dir =
+            (std::filesystem::temp_directory_path() / "bamboo-markdown-ui-assets").string();
         std::filesystem::create_directories(dir);
         write_png_header(dir + "/portrait.png", 200, 400);
         write_png_header(dir + "/land.png", 400, 200);

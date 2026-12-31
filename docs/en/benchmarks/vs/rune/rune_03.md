@@ -37,7 +37,8 @@ that change on every tick at 60 Hz and force real rebuild/layout.
 
 > Run date: December 19, 2026. Figures are relative to
 > this specific environment; they must not be extrapolated as universal values.
-> Measurements were taken locally in this session with a benchmark harness.
+> Measurements were taken locally in this session with the benchmark
+> harness under `benchmarks/harness/`.
 
 ## Executive summary
 
@@ -347,7 +348,7 @@ and Rune (True); median verification CPU
 
 ```bash
 # BamboUI (`bench/deep-tree`, commit 27b6659)
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_deep_tree_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
@@ -355,7 +356,7 @@ BENCH_ANIM=0 ./build/bamboo_deep_tree_bench_example
 BENCH_ANIM=1 BENCH_FPS=1 ./build/bamboo_deep_tree_bench_example
 
 # Rune (repo oficial; commit medido 9c66617)
-cd /home/julian/Documentos/Proyectos/rune
+cd ../rune
 cargo build --release -p rune_deep_tree_bench
 BENCH_ANIM=1 ./target/release/rune_deep_tree_bench
 BENCH_ANIM=0 ./target/release/rune_deep_tree_bench
@@ -363,9 +364,9 @@ BENCH_ANIM=0 ./target/release/rune_deep_tree_bench
 
 The Rune crate lives in `examples/deep_tree_bench/` inside the repo `https://github.com/anomalyco/rune.git` (example crate added to the workspace; does not touch Rune core). It uses `rust-toolchain.toml`, Rune's default features, and sets `CpuFirst::Off` in `examples/deep_tree_bench/src/main.rs`. `RUNE_GPU_LOG=1` shows the chosen Vulkan adapter.
 
-The automated measurement and verification runs used a local benchmark
-harness (not committed to this repository). Scripts ran sequentially (never
-in parallel).
+The automated measurement and verification runs used the benchmark harness
+versioned under `benchmarks/harness/` (`bench_framework.py` and
+`verify_framework.py`). Scripts ran sequentially (never in parallel).
 
 ## See also
 

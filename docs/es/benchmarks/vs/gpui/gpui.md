@@ -467,7 +467,7 @@ por defecto.
 
 ```bash
 # BamboUI
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_random_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_random_bench_example
@@ -491,8 +491,8 @@ En esta corrida GPUI se verificó en el commit `edf25d5`. Si la distribución
 no trae el enlace de desarrollo de `libxkbcommon-x11`, el crate `xkbcommon`
 necesita poder enlazar `libxkbcommon-x11.so` (por ejemplo, un symlink local
 hacia `libxkbcommon-x11.so.0` y `RUSTFLAGS="-L native=<ruta>"`). Todas las cifras (esta corrida y la
-anterior con el loader completo) se midieron localmente con un harness de
-benchmark no incluido en este repositorio.
+anterior con el loader completo) se midieron localmente con el harness de benchmark
+versionado en `benchmarks/harness/` (ver `benchmarks/harness/README.md`).
 
 ## Ver también
 

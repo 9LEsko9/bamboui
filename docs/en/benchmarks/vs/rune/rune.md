@@ -170,7 +170,7 @@ Both apps render the **same deterministic scene**:
   selection change in the working tree. **Rune** was measured on commit `9c66617`
   of branch `dev` (**pre-release** project, version
   0.0.1). The example lives in
-  `/home/julian/Documentos/Proyectos/rune/examples/random_bench`.
+  `examples/random_bench`.
 - **Backend chosen in Rune:** Rune uses its own runtime on `wgpu`/Vulkan
   on Linux. Its adapter selection retries with
   `ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER` when the conformant adapter does not
@@ -504,7 +504,7 @@ behavior was measured so as not to alter the reference app.
 
 ```bash
 # BamboUI
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_random_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_random_bench_example
@@ -517,7 +517,7 @@ BENCH_ANIM=1 ./build/bamboo_random_bench_example
 BAMBOO_VULKAN_ICD=0 BENCH_ANIM=1 ./build/bamboo_random_bench_example
 
 # Rune (repo oficial; commit medido 9c66617, rama dev, pre-release)
-cd /home/julian/Documentos/Proyectos/rune
+cd ../rune
 cargo build --release -p rune_random_bench
 BENCH_ANIM=1 ./target/release/rune_random_bench
 BENCH_ANIM=0 ./target/release/rune_random_bench
@@ -529,8 +529,8 @@ workspace; does not touch Rune core). It uses `rust-toolchain.toml` (1.99.1), Ru
 default features, and sets `CpuFirst::Off` in
 `examples/random_bench/src/main.rs` for direct GPU rendering. `RUNE_GPU_LOG=1`
 shows the chosen Vulkan adapter. All figures (this run and the previous run
-with the full loader) were measured locally with a benchmark harness not
-committed to this repository.
+with the full loader) were measured locally with the benchmark harness now versioned
+under `benchmarks/harness/` (see `benchmarks/harness/README.md`).
 
 ## See also
 

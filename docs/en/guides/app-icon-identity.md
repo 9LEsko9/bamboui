@@ -318,7 +318,7 @@ embedded identity (`WindowOptions.app`), exposes buttons to toggle the icon and
 install/remove user integration, and accepts `--install-desktop`,
 `--remove-desktop`, and `--toggle-icon`.
 
-LuxuryCam (`/home/julian/Documentos/Proyectos/LuxuryCam`) has its own
+LuxuryCam (a separate repository) has its own
 `assets/app.bamboo.json` (`com.scrakk.LuxuryCam`), a 1024x1024 master
 `assets/app-icon.png`, `app-icon.svg`, and `app-icon-symbolic.svg`. Its CMake
 includes `BambooAppMetadata.cmake` and calls

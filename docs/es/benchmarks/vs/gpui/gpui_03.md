@@ -37,7 +37,8 @@ que cambian en cada tick a 60 Hz y fuerzan rebuild/layout real.
 
 > Fecha de la corrida: 19 de diciembre de 2026. Las cifras son relativas a
 > este entorno concreto; no deben extrapolarse como valores universales.
-> Las mediciones se tomaron localmente en esta sesión con un harness de benchmark.
+> Las mediciones se tomaron localmente en esta sesión con el harness de
+> benchmark en `benchmarks/harness/`.
 
 ## Resumen ejecutivo
 
@@ -351,7 +352,7 @@ y GPUI (True); CPU mediana de la verificación
 
 ```bash
 # BamboUI (`bench/deep-tree`, commit 27b6659)
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_deep_tree_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
@@ -359,7 +360,7 @@ BENCH_ANIM=0 ./build/bamboo_deep_tree_bench_example
 BENCH_ANIM=1 BENCH_FPS=1 ./build/bamboo_deep_tree_bench_example
 
 # GPUI (repo oficial; commit medido edf25d5)
-cd /home/julian/Documentos/Proyectos/gpui
+cd ../gpui
 cargo build --release -p gpui --example deep_tree_bench
 BENCH_ANIM=1 ./target/release/examples/deep_tree_bench
 BENCH_ANIM=0 ./target/release/examples/deep_tree_bench
@@ -367,9 +368,10 @@ BENCH_ANIM=0 ./target/release/examples/deep_tree_bench
 
 El ejemplo vive en `crates/gpui/examples/deep_tree_bench.rs` y se registró como `[[example]]` en `crates/gpui/Cargo.toml` (no toca el core de GPUI). Si la distribución no trae el enlace de desarrollo de `libxkbcommon-x11`, el crate `xkbcommon` necesita poder enlazar `libxkbcommon-x11.so` (por ejemplo con un symlink local hacia `libxkbcommon-x11.so.0` y `RUSTFLAGS="-L native=<ruta>"`).
 
-Las corridas automatizadas de medición y verificación usaron un harness de
-benchmark local (no incluido en este repositorio). Los scripts se ejecutaron de
-forma secuencial (nunca en paralelo).
+Las corridas automatizadas de medición y verificación usaron el harness de
+benchmark versionado en `benchmarks/harness/` (`bench_framework.py` y
+`verify_framework.py`). Los scripts se ejecutaron de forma secuencial (nunca en
+paralelo).
 
 ## Ver también
 

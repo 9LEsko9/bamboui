@@ -459,7 +459,7 @@ measured.
 
 ```bash
 # BamboUI
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_random_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_random_bench_example
@@ -483,8 +483,8 @@ In this run GPUI was verified on commit `edf25d5`. If the distribution
 does not provide the development symlink for `libxkbcommon-x11`, the `xkbcommon`
 crate needs to link `libxkbcommon-x11.so` (for example, a local symlink
 to `libxkbcommon-x11.so.0` and `RUSTFLAGS="-L native=<path>"`). All figures (this run and the previous
-run with the full loader) were measured locally with a benchmark harness not
-committed to this repository.
+run with the full loader) were measured locally with the benchmark harness now versioned
+under `benchmarks/harness/` (see `benchmarks/harness/README.md`).
 
 ## See also
 

@@ -37,7 +37,8 @@ que cambian en cada tick a 60 Hz y fuerzan rebuild/layout real.
 
 > Fecha de la corrida: 19 de diciembre de 2026. Las cifras son relativas a
 > este entorno concreto; no deben extrapolarse como valores universales.
-> Las mediciones se tomaron localmente en esta sesión con un harness de benchmark.
+> Las mediciones se tomaron localmente en esta sesión con el harness de
+> benchmark en `benchmarks/harness/`.
 
 ## Resumen ejecutivo
 
@@ -351,7 +352,7 @@ y iced (True); CPU mediana de la verificación
 
 ```bash
 # BamboUI (`bench/deep-tree`, commit 27b6659)
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_deep_tree_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
@@ -359,7 +360,7 @@ BENCH_ANIM=0 ./build/bamboo_deep_tree_bench_example
 BENCH_ANIM=1 BENCH_FPS=1 ./build/bamboo_deep_tree_bench_example
 
 # iced (repo oficial; commit medido 1778a67)
-cd /home/julian/Documentos/Proyectos/iced
+cd ../iced
 cargo build --release -p iced_deep_tree_bench
 BENCH_ANIM=1 ./target/release/iced_deep_tree_bench
 BENCH_ANIM=0 ./target/release/iced_deep_tree_bench
@@ -367,9 +368,10 @@ BENCH_ANIM=0 ./target/release/iced_deep_tree_bench
 
 El crate de iced vive en `examples/deep_tree_bench/` dentro del repo `https://github.com/iced-rs/iced.git` (no toca el core). Usa las features por defecto más `advanced` y `tokio`; el backend GL hardware (`Backend::Hardware(Api::OpenGL)`) está configurado en `examples/deep_tree_bench/src/main.rs`. El temporizador de 60 Hz usa `iced::time::every(16_667 µs)` como suscripción.
 
-Las corridas automatizadas de medición y verificación usaron un harness de
-benchmark local (no incluido en este repositorio). Los scripts se ejecutaron de
-forma secuencial (nunca en paralelo).
+Las corridas automatizadas de medición y verificación usaron el harness de
+benchmark versionado en `benchmarks/harness/` (`bench_framework.py` y
+`verify_framework.py`). Los scripts se ejecutaron de forma secuencial (nunca en
+paralelo).
 
 ## Ver también
 

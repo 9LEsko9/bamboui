@@ -1,0 +1,1396 @@
+{
+  "metadata": {
+    "timestamp": "2026-12-31T13:32:18",
+    "loadavg_start": [
+      1.74951171875,
+      3.45703125,
+      6.57861328125
+    ],
+    "framework": "freya",
+    "scene": "random",
+    "display": ":1",
+    "bamboui_commit": "e204896e22fa51bf42006b2b011887e214057549",
+    "freya_commit": "0ee44e37477b1d6198cfeb8ae074bd44dfa9fdf7",
+    "rustc_version": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+    "cargo_version": "cargo 1.97.0 (c980f4866 2026-06-30)",
+    "gcc_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "binary_sizes_kb": {
+      "bamboui_exe": 57.7,
+      "bamboui_libbamboo_so": 33759.5,
+      "freya_exe": 23628.6
+    },
+    "loadavg_end": [
+      1.53125,
+      2.86279296875,
+      6.041015625
+    ]
+  },
+  "startup": {
+    "bamboui": [
+      {
+        "run": 0,
+        "spawn_to_visible_ms": 165.987,
+        "first_render_us": 36504,
+        "startup_cpu_s_until_visible": 0.13,
+        "windows": [
+          [
+            6324503,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274699,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 1,
+        "spawn_to_visible_ms": 165.611,
+        "first_render_us": 43912,
+        "startup_cpu_s_until_visible": 0.14,
+        "windows": [
+          [
+            6324511,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274699,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 2,
+        "spawn_to_visible_ms": 208.678,
+        "first_render_us": 42265,
+        "startup_cpu_s_until_visible": 0.15,
+        "windows": [
+          [
+            6324519,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274699,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 3,
+        "spawn_to_visible_ms": 175.97,
+        "first_render_us": 35589,
+        "startup_cpu_s_until_visible": 0.13,
+        "windows": [
+          [
+            6324527,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274699,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 4,
+        "spawn_to_visible_ms": 174.923,
+        "first_render_us": 42335,
+        "startup_cpu_s_until_visible": 0.14,
+        "windows": [
+          [
+            6324535,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274699,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      }
+    ],
+    "freya": [
+      {
+        "run": 0,
+        "spawn_to_visible_ms": 330.591,
+        "first_render_us": 286457,
+        "startup_cpu_s_until_visible": 0.26,
+        "windows": [
+          [
+            6324543,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274692,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 1,
+        "spawn_to_visible_ms": 333.7,
+        "first_render_us": 288178,
+        "startup_cpu_s_until_visible": 0.26,
+        "windows": [
+          [
+            6324551,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274692,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 2,
+        "spawn_to_visible_ms": 310.733,
+        "first_render_us": 289476,
+        "startup_cpu_s_until_visible": 0.25,
+        "windows": [
+          [
+            6324561,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274692,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 3,
+        "spawn_to_visible_ms": 319.574,
+        "first_render_us": 281445,
+        "startup_cpu_s_until_visible": 0.25,
+        "windows": [
+          [
+            6324568,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274692,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      },
+      {
+        "run": 4,
+        "spawn_to_visible_ms": 341.39,
+        "first_render_us": 304260,
+        "startup_cpu_s_until_visible": 0.29,
+        "windows": [
+          [
+            6324576,
+            1174,
+            890,
+            2
+          ],
+          [
+            92274692,
+            1080,
+            760,
+            2
+          ]
+        ],
+        "backend_log": null
+      }
+    ]
+  },
+  "idle": {
+    "bamboui": {
+      "run1": {
+        "label": "bamboui",
+        "run": "run1",
+        "mode": "idle",
+        "pid": 3731029,
+        "spawn_to_visible_ms": 196.934,
+        "total_cpu_seconds_since_launch": 0.15,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 0.0,
+        "cpu_percent_of_one_core": 0.0,
+        "threads": 12,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1060620,
+            "VmSize": 1044236,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 43740,
+            "VmRSS": 43740,
+            "RssAnon": 9012,
+            "RssFile": 32956,
+            "RssShmem": 1772,
+            "VmData": 125124,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 356,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 43740,
+            "Pss": 30475,
+            "Pss_Dirty": 9165,
+            "Pss_Anon": 9012,
+            "Pss_File": 20155,
+            "Pss_Shmem": 1307,
+            "Shared_Clean": 15240,
+            "Shared_Dirty": 228,
+            "Private_Clean": 19212,
+            "Private_Dirty": 9060,
+            "Referenced": 43740,
+            "Anonymous": 9012,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1044236,
+            "resident": 43740,
+            "shared": 34728,
+            "text": 28,
+            "lib": 0,
+            "data": 125260,
+            "dt": 0
+          },
+          "threads": 12
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1060620,
+            "VmSize": 1044236,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 43740,
+            "VmRSS": 43740,
+            "RssAnon": 9012,
+            "RssFile": 32956,
+            "RssShmem": 1772,
+            "VmData": 125124,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 356,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 43740,
+            "Pss": 30475,
+            "Pss_Dirty": 9165,
+            "Pss_Anon": 9012,
+            "Pss_File": 20155,
+            "Pss_Shmem": 1307,
+            "Shared_Clean": 15240,
+            "Shared_Dirty": 228,
+            "Private_Clean": 19212,
+            "Private_Dirty": 9060,
+            "Referenced": 43740,
+            "Anonymous": 9012,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1044236,
+            "resident": 43740,
+            "shared": 34728,
+            "text": 28,
+            "lib": 0,
+            "data": 125260,
+            "dt": 0
+          },
+          "threads": 12
+        }
+      },
+      "run2": {
+        "label": "bamboui",
+        "run": "run2",
+        "mode": "idle",
+        "pid": 3731136,
+        "spawn_to_visible_ms": 224.929,
+        "total_cpu_seconds_since_launch": 0.17,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 0.0,
+        "cpu_percent_of_one_core": 0.0,
+        "threads": 12,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1085320,
+            "VmSize": 1044208,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 43728,
+            "VmRSS": 43728,
+            "RssAnon": 9016,
+            "RssFile": 32940,
+            "RssShmem": 1772,
+            "VmData": 125096,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 348,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 43728,
+            "Pss": 30475,
+            "Pss_Dirty": 9169,
+            "Pss_Anon": 9016,
+            "Pss_File": 20151,
+            "Pss_Shmem": 1307,
+            "Shared_Clean": 15224,
+            "Shared_Dirty": 228,
+            "Private_Clean": 19212,
+            "Private_Dirty": 9064,
+            "Referenced": 43728,
+            "Anonymous": 9016,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1044208,
+            "resident": 43728,
+            "shared": 34712,
+            "text": 28,
+            "lib": 0,
+            "data": 125232,
+            "dt": 0
+          },
+          "threads": 12
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1085320,
+            "VmSize": 1044208,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 43728,
+            "VmRSS": 43728,
+            "RssAnon": 9016,
+            "RssFile": 32940,
+            "RssShmem": 1772,
+            "VmData": 125096,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 348,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 43728,
+            "Pss": 30475,
+            "Pss_Dirty": 9169,
+            "Pss_Anon": 9016,
+            "Pss_File": 20151,
+            "Pss_Shmem": 1307,
+            "Shared_Clean": 15224,
+            "Shared_Dirty": 228,
+            "Private_Clean": 19212,
+            "Private_Dirty": 9064,
+            "Referenced": 43728,
+            "Anonymous": 9016,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1044208,
+            "resident": 43728,
+            "shared": 34712,
+            "text": 28,
+            "lib": 0,
+            "data": 125232,
+            "dt": 0
+          },
+          "threads": 12
+        }
+      }
+    },
+    "freya": {
+      "run1": {
+        "label": "freya",
+        "run": "run1",
+        "mode": "idle",
+        "pid": 3731078,
+        "spawn_to_visible_ms": 330.605,
+        "total_cpu_seconds_since_launch": 0.27,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 0.0,
+        "cpu_percent_of_one_core": 0.0,
+        "threads": 9,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1302952,
+            "VmSize": 1302928,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 141832,
+            "VmRSS": 141832,
+            "RssAnon": 26916,
+            "RssFile": 113916,
+            "RssShmem": 1000,
+            "VmData": 76816,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 796,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 141832,
+            "Pss": 105092,
+            "Pss_Dirty": 27032,
+            "Pss_Anon": 26916,
+            "Pss_File": 77256,
+            "Pss_Shmem": 920,
+            "Shared_Clean": 60192,
+            "Shared_Dirty": 40,
+            "Private_Clean": 54588,
+            "Private_Dirty": 27012,
+            "Referenced": 141832,
+            "Anonymous": 26916,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1302928,
+            "resident": 141832,
+            "shared": 114916,
+            "text": 12376,
+            "lib": 0,
+            "data": 76952,
+            "dt": 0
+          },
+          "threads": 9
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1302952,
+            "VmSize": 1302928,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 141832,
+            "VmRSS": 141832,
+            "RssAnon": 26916,
+            "RssFile": 113916,
+            "RssShmem": 1000,
+            "VmData": 76816,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 796,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 141832,
+            "Pss": 105092,
+            "Pss_Dirty": 27032,
+            "Pss_Anon": 26916,
+            "Pss_File": 77256,
+            "Pss_Shmem": 920,
+            "Shared_Clean": 60192,
+            "Shared_Dirty": 40,
+            "Private_Clean": 54588,
+            "Private_Dirty": 27012,
+            "Referenced": 141832,
+            "Anonymous": 26916,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1302928,
+            "resident": 141832,
+            "shared": 114916,
+            "text": 12376,
+            "lib": 0,
+            "data": 76952,
+            "dt": 0
+          },
+          "threads": 9
+        }
+      },
+      "run2": {
+        "label": "freya",
+        "run": "run2",
+        "mode": "idle",
+        "pid": 3731189,
+        "spawn_to_visible_ms": 343.662,
+        "total_cpu_seconds_since_launch": 0.27,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 0.0,
+        "cpu_percent_of_one_core": 0.0,
+        "threads": 9,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1237412,
+            "VmSize": 1237388,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 141712,
+            "VmRSS": 141712,
+            "RssAnon": 26892,
+            "RssFile": 113820,
+            "RssShmem": 1000,
+            "VmData": 76680,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 784,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 141712,
+            "Pss": 104986,
+            "Pss_Dirty": 27008,
+            "Pss_Anon": 26892,
+            "Pss_File": 77174,
+            "Pss_Shmem": 920,
+            "Shared_Clean": 60184,
+            "Shared_Dirty": 40,
+            "Private_Clean": 54500,
+            "Private_Dirty": 26988,
+            "Referenced": 141712,
+            "Anonymous": 26892,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1237388,
+            "resident": 141712,
+            "shared": 114820,
+            "text": 12376,
+            "lib": 0,
+            "data": 76816,
+            "dt": 0
+          },
+          "threads": 9
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1237412,
+            "VmSize": 1237388,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 141712,
+            "VmRSS": 141712,
+            "RssAnon": 26892,
+            "RssFile": 113820,
+            "RssShmem": 1000,
+            "VmData": 76680,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 784,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 141712,
+            "Pss": 104986,
+            "Pss_Dirty": 27008,
+            "Pss_Anon": 26892,
+            "Pss_File": 77174,
+            "Pss_Shmem": 920,
+            "Shared_Clean": 60184,
+            "Shared_Dirty": 40,
+            "Private_Clean": 54500,
+            "Private_Dirty": 26988,
+            "Referenced": 141712,
+            "Anonymous": 26892,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1237388,
+            "resident": 141712,
+            "shared": 114820,
+            "text": 12376,
+            "lib": 0,
+            "data": 76816,
+            "dt": 0
+          },
+          "threads": 9
+        }
+      }
+    }
+  },
+  "animated": {
+    "bamboui": {
+      "run1": {
+        "label": "bamboui",
+        "run": "run1",
+        "mode": "anim",
+        "pid": 3731245,
+        "spawn_to_visible_ms": 204.041,
+        "total_cpu_seconds_since_launch": 1.13,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 0.6,
+        "cpu_percent_of_one_core": 12.0,
+        "threads": 11,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1011588,
+            "VmSize": 971472,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 44864,
+            "VmRSS": 44864,
+            "RssAnon": 10148,
+            "RssFile": 32944,
+            "RssShmem": 1772,
+            "VmData": 117728,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 344,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 44872,
+            "Pss": 31615,
+            "Pss_Dirty": 10316,
+            "Pss_Anon": 10156,
+            "Pss_File": 20155,
+            "Pss_Shmem": 1303,
+            "Shared_Clean": 15208,
+            "Shared_Dirty": 252,
+            "Private_Clean": 19212,
+            "Private_Dirty": 10200,
+            "Referenced": 44872,
+            "Anonymous": 10156,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 971472,
+            "resident": 44872,
+            "shared": 34716,
+            "text": 28,
+            "lib": 0,
+            "data": 117864,
+            "dt": 0
+          },
+          "threads": 11
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1011588,
+            "VmSize": 973584,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 46952,
+            "VmRSS": 46952,
+            "RssAnon": 12236,
+            "RssFile": 32944,
+            "RssShmem": 1772,
+            "VmData": 119840,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 348,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 46956,
+            "Pss": 33699,
+            "Pss_Dirty": 12400,
+            "Pss_Anon": 12240,
+            "Pss_File": 20155,
+            "Pss_Shmem": 1303,
+            "Shared_Clean": 15208,
+            "Shared_Dirty": 252,
+            "Private_Clean": 19212,
+            "Private_Dirty": 12284,
+            "Referenced": 46956,
+            "Anonymous": 12240,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 973584,
+            "resident": 46956,
+            "shared": 34716,
+            "text": 28,
+            "lib": 0,
+            "data": 119976,
+            "dt": 0
+          },
+          "threads": 11
+        }
+      },
+      "run2": {
+        "label": "bamboui",
+        "run": "run2",
+        "mode": "anim",
+        "pid": 3731374,
+        "spawn_to_visible_ms": 207.608,
+        "total_cpu_seconds_since_launch": 1.08,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 0.56,
+        "cpu_percent_of_one_core": 11.2,
+        "threads": 12,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1085316,
+            "VmSize": 1045200,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 44892,
+            "VmRSS": 44892,
+            "RssAnon": 10160,
+            "RssFile": 32960,
+            "RssShmem": 1772,
+            "VmData": 126052,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 352,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 44892,
+            "Pss": 31615,
+            "Pss_Dirty": 10320,
+            "Pss_Anon": 10160,
+            "Pss_File": 20151,
+            "Pss_Shmem": 1303,
+            "Shared_Clean": 15232,
+            "Shared_Dirty": 252,
+            "Private_Clean": 19204,
+            "Private_Dirty": 10204,
+            "Referenced": 44892,
+            "Anonymous": 10160,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1045200,
+            "resident": 44892,
+            "shared": 34732,
+            "text": 28,
+            "lib": 0,
+            "data": 126188,
+            "dt": 0
+          },
+          "threads": 12
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1085316,
+            "VmSize": 1047316,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 46976,
+            "VmRSS": 46976,
+            "RssAnon": 12244,
+            "RssFile": 32960,
+            "RssShmem": 1772,
+            "VmData": 128168,
+            "VmStk": 136,
+            "VmExe": 28,
+            "VmLib": 49344,
+            "VmPTE": 356,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 46976,
+            "Pss": 33699,
+            "Pss_Dirty": 12404,
+            "Pss_Anon": 12244,
+            "Pss_File": 20151,
+            "Pss_Shmem": 1303,
+            "Shared_Clean": 15232,
+            "Shared_Dirty": 252,
+            "Private_Clean": 19204,
+            "Private_Dirty": 12288,
+            "Referenced": 46976,
+            "Anonymous": 12244,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1047316,
+            "resident": 46976,
+            "shared": 34732,
+            "text": 28,
+            "lib": 0,
+            "data": 128304,
+            "dt": 0
+          },
+          "threads": 12
+        }
+      }
+    },
+    "freya": {
+      "run1": {
+        "label": "freya",
+        "run": "run1",
+        "mode": "anim",
+        "pid": 3731315,
+        "spawn_to_visible_ms": 342.375,
+        "total_cpu_seconds_since_launch": 2.55,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 1.43,
+        "cpu_percent_of_one_core": 28.6,
+        "threads": 9,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1368700,
+            "VmSize": 1303332,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 142168,
+            "VmRSS": 142168,
+            "RssAnon": 27164,
+            "RssFile": 114004,
+            "RssShmem": 1000,
+            "VmData": 77188,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 796,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 142168,
+            "Pss": 105460,
+            "Pss_Dirty": 27282,
+            "Pss_Anon": 27164,
+            "Pss_File": 77378,
+            "Pss_Shmem": 918,
+            "Shared_Clean": 60172,
+            "Shared_Dirty": 44,
+            "Private_Clean": 54692,
+            "Private_Dirty": 27260,
+            "Referenced": 142168,
+            "Anonymous": 27164,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1303332,
+            "resident": 142168,
+            "shared": 115004,
+            "text": 12376,
+            "lib": 0,
+            "data": 77324,
+            "dt": 0
+          },
+          "threads": 9
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1368700,
+            "VmSize": 1303332,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 142180,
+            "VmRSS": 142180,
+            "RssAnon": 27176,
+            "RssFile": 114004,
+            "RssShmem": 1000,
+            "VmData": 77188,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 796,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 142180,
+            "Pss": 105472,
+            "Pss_Dirty": 27294,
+            "Pss_Anon": 27176,
+            "Pss_File": 77378,
+            "Pss_Shmem": 918,
+            "Shared_Clean": 60172,
+            "Shared_Dirty": 44,
+            "Private_Clean": 54692,
+            "Private_Dirty": 27272,
+            "Referenced": 142180,
+            "Anonymous": 27176,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1303332,
+            "resident": 142180,
+            "shared": 115004,
+            "text": 12376,
+            "lib": 0,
+            "data": 77324,
+            "dt": 0
+          },
+          "threads": 9
+        }
+      },
+      "run2": {
+        "label": "freya",
+        "run": "run2",
+        "mode": "anim",
+        "pid": 3731425,
+        "spawn_to_visible_ms": 339.174,
+        "total_cpu_seconds_since_launch": 2.42,
+        "sample_seconds": 5.0001,
+        "cpu_seconds_over_sample": 1.32,
+        "cpu_percent_of_one_core": 26.4,
+        "threads": 9,
+        "mem_settle_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1235752,
+            "VmSize": 1235740,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 142136,
+            "VmRSS": 142136,
+            "RssAnon": 27292,
+            "RssFile": 113844,
+            "RssShmem": 1000,
+            "VmData": 75004,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 780,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 142136,
+            "Pss": 105490,
+            "Pss_Dirty": 27410,
+            "Pss_Anon": 27292,
+            "Pss_File": 77280,
+            "Pss_Shmem": 918,
+            "Shared_Clean": 60068,
+            "Shared_Dirty": 44,
+            "Private_Clean": 54636,
+            "Private_Dirty": 27388,
+            "Referenced": 142136,
+            "Anonymous": 27292,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1235740,
+            "resident": 142136,
+            "shared": 114844,
+            "text": 12376,
+            "lib": 0,
+            "data": 75140,
+            "dt": 0
+          },
+          "threads": 9
+        },
+        "mem_end_kb": {
+          "status_mem_kb": {
+            "VmPeak": 1235752,
+            "VmSize": 1235740,
+            "VmLck": 0,
+            "VmPin": 0,
+            "VmHWM": 142152,
+            "VmRSS": 142152,
+            "RssAnon": 27308,
+            "RssFile": 113844,
+            "RssShmem": 1000,
+            "VmData": 75004,
+            "VmStk": 136,
+            "VmExe": 12376,
+            "VmLib": 272812,
+            "VmPTE": 780,
+            "VmSwap": 0,
+            "HugetlbPages": 0
+          },
+          "smaps_rollup_kb": {
+            "Rss": 142152,
+            "Pss": 105506,
+            "Pss_Dirty": 27426,
+            "Pss_Anon": 27308,
+            "Pss_File": 77280,
+            "Pss_Shmem": 918,
+            "Shared_Clean": 60068,
+            "Shared_Dirty": 44,
+            "Private_Clean": 54636,
+            "Private_Dirty": 27404,
+            "Referenced": 142152,
+            "Anonymous": 27308,
+            "KSM": 0,
+            "LazyFree": 0,
+            "AnonHugePages": 0,
+            "ShmemPmdMapped": 0,
+            "FilePmdMapped": 0,
+            "Shared_Hugetlb": 0,
+            "Private_Hugetlb": 0,
+            "Swap": 0,
+            "SwapPss": 0,
+            "Locked": 0
+          },
+          "statm_kb": {
+            "size": 1235740,
+            "resident": 142152,
+            "shared": 114844,
+            "text": 12376,
+            "lib": 0,
+            "data": 75140,
+            "dt": 0
+          },
+          "threads": 9
+        }
+      }
+    }
+  },
+  "trace": {
+    "bamboui": {
+      "label": "bamboui",
+      "pid": 3731483,
+      "spawn_to_visible_ms": 195.671,
+      "interval_seconds": 1.0,
+      "samples_cpu_percent_of_one_core": [
+        12.0,
+        11.0,
+        12.99,
+        10.0,
+        12.99,
+        12.0,
+        10.0,
+        11.0,
+        13.0,
+        11.0,
+        11.0,
+        13.0
+      ],
+      "samples_cpu_seconds": [
+        0.12,
+        0.11,
+        0.13,
+        0.1,
+        0.13,
+        0.12,
+        0.1,
+        0.11,
+        0.13,
+        0.11,
+        0.11,
+        0.13
+      ],
+      "threads": 12,
+      "mem_end_kb": {
+        "status_mem_kb": {
+          "VmPeak": 1060628,
+          "VmSize": 1050236,
+          "VmLck": 0,
+          "VmPin": 0,
+          "VmHWM": 49892,
+          "VmRSS": 49892,
+          "RssAnon": 15200,
+          "RssFile": 32920,
+          "RssShmem": 1772,
+          "VmData": 131088,
+          "VmStk": 136,
+          "VmExe": 28,
+          "VmLib": 49344,
+          "VmPTE": 364,
+          "VmSwap": 0,
+          "HugetlbPages": 0
+        },
+        "smaps_rollup_kb": {
+          "Rss": 49892,
+          "Pss": 36662,
+          "Pss_Dirty": 15360,
+          "Pss_Anon": 15200,
+          "Pss_File": 20158,
+          "Pss_Shmem": 1303,
+          "Shared_Clean": 15184,
+          "Shared_Dirty": 252,
+          "Private_Clean": 19212,
+          "Private_Dirty": 15244,
+          "Referenced": 49892,
+          "Anonymous": 15200,
+          "KSM": 0,
+          "LazyFree": 0,
+          "AnonHugePages": 0,
+          "ShmemPmdMapped": 0,
+          "FilePmdMapped": 0,
+          "Shared_Hugetlb": 0,
+          "Private_Hugetlb": 0,
+          "Swap": 0,
+          "SwapPss": 0,
+          "Locked": 0
+        },
+        "statm_kb": {
+          "size": 1050236,
+          "resident": 49892,
+          "shared": 34692,
+          "text": 28,
+          "lib": 0,
+          "data": 131224,
+          "dt": 0
+        },
+        "threads": 12
+      }
+    },
+    "freya": {
+      "label": "freya",
+      "pid": 3731567,
+      "spawn_to_visible_ms": 333.301,
+      "interval_seconds": 1.0,
+      "samples_cpu_percent_of_one_core": [
+        32.0,
+        32.99,
+        30.99,
+        30.99,
+        32.94,
+        31.98,
+        32.99,
+        27.98,
+        33.98,
+        29.98,
+        30.99,
+        25.99
+      ],
+      "samples_cpu_seconds": [
+        0.32,
+        0.33,
+        0.31,
+        0.31,
+        0.33,
+        0.32,
+        0.33,
+        0.28,
+        0.34,
+        0.3,
+        0.31,
+        0.26
+      ],
+      "threads": 9,
+      "mem_end_kb": {
+        "status_mem_kb": {
+          "VmPeak": 1235876,
+          "VmSize": 1235876,
+          "VmLck": 0,
+          "VmPin": 0,
+          "VmHWM": 142500,
+          "VmRSS": 142500,
+          "RssAnon": 27368,
+          "RssFile": 114132,
+          "RssShmem": 1000,
+          "VmData": 75140,
+          "VmStk": 136,
+          "VmExe": 12376,
+          "VmLib": 272812,
+          "VmPTE": 788,
+          "VmSwap": 0,
+          "HugetlbPages": 0
+        },
+        "smaps_rollup_kb": {
+          "Rss": 142500,
+          "Pss": 105699,
+          "Pss_Dirty": 27486,
+          "Pss_Anon": 27368,
+          "Pss_File": 77413,
+          "Pss_Shmem": 918,
+          "Shared_Clean": 60268,
+          "Shared_Dirty": 44,
+          "Private_Clean": 54724,
+          "Private_Dirty": 27464,
+          "Referenced": 142500,
+          "Anonymous": 27368,
+          "KSM": 0,
+          "LazyFree": 0,
+          "AnonHugePages": 0,
+          "ShmemPmdMapped": 0,
+          "FilePmdMapped": 0,
+          "Shared_Hugetlb": 0,
+          "Private_Hugetlb": 0,
+          "Swap": 0,
+          "SwapPss": 0,
+          "Locked": 0
+        },
+        "statm_kb": {
+          "size": 1235876,
+          "resident": 142500,
+          "shared": 115132,
+          "text": 12376,
+          "lib": 0,
+          "data": 75276,
+          "dt": 0
+        },
+        "threads": 9
+      }
+    }
+  }
+}

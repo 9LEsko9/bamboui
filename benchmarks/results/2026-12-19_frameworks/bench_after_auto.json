@@ -1,0 +1,37 @@
+{
+  "random_default": {
+    "visible_ms": 229.4,
+    "cpu_percent": 16.4,
+    "rss_kb": 40940
+  },
+  "random_legacy": {
+    "visible_ms": 353.1,
+    "cpu_percent": 25.2,
+    "rss_kb": 42164
+  },
+  "deep_default": {
+    "visible_ms": 240.6,
+    "cpu_percent": 18.0,
+    "rss_kb": 43560
+  },
+  "deep_legacy": {
+    "visible_ms": 270.1,
+    "cpu_percent": 31.4,
+    "rss_kb": 55152
+  },
+  "deep_static_po": {
+    "visible_ms": 242.5,
+    "cpu_percent": 18.0,
+    "rss_kb": 43552
+  },
+  "random_idle": {
+    "visible_ms": 230.2,
+    "cpu_percent": 0.0,
+    "rss_kb": 37044
+  },
+  "deep_idle": {
+    "visible_ms": 209.0,
+    "cpu_percent": 0.0,
+    "rss_kb": 37396
+  }
+}

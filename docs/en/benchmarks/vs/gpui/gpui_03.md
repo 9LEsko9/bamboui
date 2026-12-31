@@ -37,7 +37,8 @@ that change on every tick at 60 Hz and force real rebuild/layout.
 
 > Run date: December 19, 2026. Figures are relative to
 > this specific environment; they must not be extrapolated as universal values.
-> Measurements were taken locally in this session with a benchmark harness.
+> Measurements were taken locally in this session with the benchmark
+> harness under `benchmarks/harness/`.
 
 ## Executive summary
 
@@ -347,7 +348,7 @@ and GPUI (True); median verification CPU
 
 ```bash
 # BamboUI (`bench/deep-tree`, commit 27b6659)
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bamboo_deep_tree_bench_example -j"$(nproc)"
 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
@@ -355,7 +356,7 @@ BENCH_ANIM=0 ./build/bamboo_deep_tree_bench_example
 BENCH_ANIM=1 BENCH_FPS=1 ./build/bamboo_deep_tree_bench_example
 
 # GPUI (repo oficial; commit medido edf25d5)
-cd /home/julian/Documentos/Proyectos/gpui
+cd ../gpui
 cargo build --release -p gpui --example deep_tree_bench
 BENCH_ANIM=1 ./target/release/examples/deep_tree_bench
 BENCH_ANIM=0 ./target/release/examples/deep_tree_bench
@@ -363,9 +364,9 @@ BENCH_ANIM=0 ./target/release/examples/deep_tree_bench
 
 The example lives in `crates/gpui/examples/deep_tree_bench.rs` and was registered as `[[example]]` in `crates/gpui/Cargo.toml` (does not touch GPUI core). If the distribution does not provide the development symlink for `libxkbcommon-x11`, the `xkbcommon` crate needs to link `libxkbcommon-x11.so` (for example with a local symlink to `libxkbcommon-x11.so.0` and `RUSTFLAGS="-L native=<path>"`).
 
-The automated measurement and verification runs used a local benchmark
-harness (not committed to this repository). Scripts ran sequentially (never
-in parallel).
+The automated measurement and verification runs used the benchmark harness
+versioned under `benchmarks/harness/` (`bench_framework.py` and
+`verify_framework.py`). Scripts ran sequentially (never in parallel).
 
 ## See also
 

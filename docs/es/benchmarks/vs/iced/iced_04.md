@@ -139,7 +139,7 @@ permanecen en las páginas históricas v1/v2/v3 enlazadas abajo.
 ## Reproducir
 
 ```bash
-cd /home/julian/Documentos/Proyectos/BamboUI
+cd ../BamboUI
 cmake --build build --target bamboo_deep_tree_bench_example bamboo_random_bench_example -j"$(nproc)"
 
 # Default automático (bindings retenidos, sin opt-in manual)
@@ -156,10 +156,11 @@ BAMBOO_UPDATE_TRACE=1 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
 BAMBOO_PARTIAL=0 BENCH_ANIM=1 ./build/bamboo_deep_tree_bench_example
 ```
 
-Las cifras de comparación justa y verificación se obtuvieron con un harness de
-benchmark local (no incluido en este repositorio); los comandos de arriba
-reproducen los escenarios individuales, mientras que la pasada de verificación
-comprobó además CPU en reposo, capturas y FPS.
+Las cifras de comparación justa y verificación se obtuvieron con el harness de
+benchmark versionado en `benchmarks/harness/` (`bench_framework.py` y
+`verify_framework.py`); los comandos de arriba reproducen los escenarios
+individuales, mientras que la pasada de verificación comprobó además CPU en
+reposo, capturas y FPS.
 
 ## Ver también
 

@@ -15,6 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "text_internal.hpp"
+#include "icu_dynamic.hpp"
 
 #include <bamboo/ui/element.hpp>
 
@@ -79,18 +80,57 @@ struct PreparedChunk {
 // one iterator per thread is kept and only gets new text.
 UBreakIterator* line_breaker() {
     struct Closer {
-        void operator()(UBreakIterator* breaker) const { ubrk_close(breaker); }
+        void operator()(UBreakIterator* breaker) const { icu::brk_close(breaker); }
     };
     thread_local const std::unique_ptr<UBreakIterator, Closer> breaker = [] {
         UErrorCode status = U_ZERO_ERROR;
-        UBreakIterator* opened = ubrk_open(UBRK_LINE, nullptr, nullptr, 0, &status);
+        UBreakIterator* opened = icu::brk_open(UBRK_LINE, nullptr, nullptr, 0, &status);
         if (U_FAILURE(status) && opened) {
-            ubrk_close(opened);
+            icu::brk_close(opened);
             opened = nullptr;
         }
         return std::unique_ptr<UBreakIterator, Closer>(opened);
     }();
     return breaker.get();
+}
+
+// True when the text contains a script/punctuation whose line-break rules are
+// not covered by the cheap ASCII/Latin-1 fallback below. Complex scripts use
+// ICU's UAX #14 rules when libicuuc is available.
+bool needs_unicode_line_break(std::string_view text) {
+    int32_t i = 0;
+    const int32_t len = int32_t(text.size());
+    while (i < len) {
+        UChar32 cp = 0;
+        U8_NEXT(text.data(), i, len, cp);
+        if (cp < 0) continue;
+        if (cp >= 0x0300) return true;
+    }
+    return false;
+}
+
+void fallback_break_opportunities(std::string_view text, std::vector<bool>& can_break) {
+    int32_t i = 0;
+    const int32_t len = int32_t(text.size());
+    UChar32 prev = 0;
+    while (i < len) {
+        const int32_t start = i;
+        UChar32 cp = 0;
+        U8_NEXT(text.data(), i, len, cp);
+        if (cp < 0) break;
+        if (start > 0) {
+            const bool prev_break_after =
+                prev == '-' || prev == 0x2010 || prev == 0x2013 || prev == 0x00AD ||
+                prev == 0x200B;
+            const auto wide = [](UChar32 c) {
+                return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0xA4CF) ||
+                       (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF) ||
+                       (c >= 0xFF00 && c <= 0xFF60) || (c >= 0x20000 && c <= 0x3FFFD);
+            };
+            if (prev_break_after || wide(prev) || wide(cp)) can_break[size_t(start)] = true;
+        }
+        prev = cp;
+    }
 }
 
 // Splits the paragraph into the wrapper's items (word / whitespace /
@@ -128,14 +168,15 @@ std::vector<Item> tokenize(const std::vector<TextRun>& runs,
 
     // ICU break iterators read UTF-16; map their indices back to UTF-8 bytes.
     std::vector<bool> can_break(joined.size() + 1, false);
-    {
+    if (needs_unicode_line_break(joined) && icu::load()) {
         UErrorCode status = U_ZERO_ERROR;
         int32_t u16_len = 0;
-        u_strFromUTF8(nullptr, 0, &u16_len, joined.data(), int32_t(joined.size()), &status);
+        icu::str_from_utf8(nullptr, 0, &u16_len, joined.data(), int32_t(joined.size()),
+                           &status);
         std::vector<UChar> u16(size_t(std::max(u16_len, 0)) + 1);
         status = U_ZERO_ERROR;
-        u_strFromUTF8(u16.data(), u16_len + 1, nullptr, joined.data(), int32_t(joined.size()),
-                      &status);
+        icu::str_from_utf8(u16.data(), u16_len + 1, nullptr, joined.data(),
+                           int32_t(joined.size()), &status);
         if (U_SUCCESS(status)) {
             std::vector<int32_t> u16_to_u8(size_t(u16_len) + 1, 0);
             int32_t u8 = 0;
@@ -150,14 +191,16 @@ std::vector<Item> tokenize(const std::vector<TextRun>& runs,
 
             status = U_ZERO_ERROR;
             UBreakIterator* breaker = line_breaker();
-            if (breaker) ubrk_setText(breaker, u16.data(), u16_len, &status);
+            if (breaker) icu::brk_set_text(breaker, u16.data(), u16_len, &status);
             if (breaker && U_SUCCESS(status)) {
-                for (int32_t pos = ubrk_first(breaker); pos != UBRK_DONE;
-                     pos = ubrk_next(breaker)) {
+                for (int32_t pos = icu::brk_first(breaker); pos != UBRK_DONE;
+                     pos = icu::brk_next(breaker)) {
                     can_break[size_t(u16_to_u8[size_t(pos)])] = true;
                 }
             }
         }
+    } else {
+        fallback_break_opportunities(joined, can_break);
     }
 
     for (size_t i = 0; i < joined.size();) {
@@ -273,24 +316,26 @@ bool has_rtl(std::string_view text) {
 // then reversed again for each descending level - rule L2).
 void apply_bidi(Line& line, std::string_view text) {
     if (line.glyphs.empty() || !has_rtl(text)) return;
+    if (!icu::load()) return;
 
     UErrorCode status = U_ZERO_ERROR;
     int32_t u16_len = 0;
-    u_strFromUTF8(nullptr, 0, &u16_len, text.data(), int32_t(text.size()), &status);
+    icu::str_from_utf8(nullptr, 0, &u16_len, text.data(), int32_t(text.size()), &status);
     std::vector<UChar> u16(size_t(std::max(u16_len, 0)) + 1);
     status = U_ZERO_ERROR;
-    u_strFromUTF8(u16.data(), u16_len + 1, nullptr, text.data(), int32_t(text.size()), &status);
+    icu::str_from_utf8(u16.data(), u16_len + 1, nullptr, text.data(), int32_t(text.size()),
+                       &status);
     if (U_FAILURE(status)) return;
 
-    UBiDi* bidi = ubidi_openSized(u16_len, 0, &status);
+    UBiDi* bidi = icu::bidi_open_sized(u16_len, 0, &status);
     if (U_FAILURE(status) || !bidi) {
-        if (bidi) ubidi_close(bidi);
+        if (bidi) icu::bidi_close(bidi);
         return;
     }
-    ubidi_setPara(bidi, u16.data(), u16_len, UBIDI_DEFAULT_LTR, nullptr, &status);
-    const UBiDiLevel* levels = U_SUCCESS(status) ? ubidi_getLevels(bidi, &status) : nullptr;
+    icu::bidi_set_para(bidi, u16.data(), u16_len, UBIDI_DEFAULT_LTR, nullptr, &status);
+    const UBiDiLevel* levels = U_SUCCESS(status) ? icu::bidi_get_levels(bidi, &status) : nullptr;
     if (U_FAILURE(status) || !levels) {
-        ubidi_close(bidi);
+        icu::bidi_close(bidi);
         return;
     }
 
@@ -319,7 +364,7 @@ void apply_bidi(Line& line, std::string_view text) {
         max_level = std::max(max_level, int(level));
         if (level & 1) min_odd = std::min(min_odd, int(level));
     }
-    ubidi_close(bidi);
+    icu::bidi_close(bidi);
     if (max_level == 0) return;
 
     std::vector<size_t> order(line.glyphs.size());
@@ -465,7 +510,11 @@ namespace {
 //   · everything else (including East Asian Ambiguous) is one;
 //   · a one-column cluster containing VS16 becomes two (TR51).
 bool cell_zero_width(UChar32 cp) {
-    const int8_t category = u_charType(cp);
+    if (cp >= 0 && cp < 0x7F) return false;
+    if (!icu::load()) {
+        return cp >= 0x1160 && cp <= 0x11FF;
+    }
+    const int8_t category = icu::char_type(cp);
     if (category == U_NON_SPACING_MARK || category == U_ENCLOSING_MARK ||
         (category == U_FORMAT_CHAR && cp != 0x00AD)) {
         // libvterm's table excludes the soft hyphen (U+00AD), which it treats
@@ -482,15 +531,24 @@ bool cell_zero_width(UChar32 cp) {
 
 int cell_columns(UChar32 cp) {
     if (cp <= 0) return 0;
+    if (cp < 0x7F) return (cp < 0x20) ? 0 : 1;
     if (cell_zero_width(cp)) return 0;
-    const int8_t category = u_charType(cp);
+    if (!icu::load()) {
+        if (cp >= 0x80 && cp <= 0x9F) return 0;
+        return ((cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) ||
+                (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+                (cp >= 0xFF00 && cp <= 0xFF60) || (cp >= 0x1F000 && cp <= 0x1FAFF))
+                   ? 2
+                   : 1;
+    }
+    const int8_t category = icu::char_type(cp);
     if (category == U_CONTROL_CHAR || category == U_LINE_SEPARATOR ||
         category == U_PARAGRAPH_SEPARATOR) {
         return 0;
     }
-    const int32_t width = u_getIntPropertyValue(cp, UCHAR_EAST_ASIAN_WIDTH);
+    const int32_t width = icu::int_property_value(cp, UCHAR_EAST_ASIAN_WIDTH);
     if (width == U_EA_WIDE || width == U_EA_FULLWIDTH) return 2;
-    if (u_hasBinaryProperty(cp, UCHAR_EMOJI_PRESENTATION)) return 2;
+    if (icu::has_binary_property(cp, UCHAR_EMOJI_PRESENTATION)) return 2;
     return 1;
 }
 

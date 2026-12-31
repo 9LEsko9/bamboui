@@ -436,6 +436,7 @@ set(BAMBOO_CORE_SOURCES
     src/layout/layout.cpp
     src/text/font_db.cpp
     src/text/font_fetcher.cpp
+    src/text/icu_dynamic.cpp
     src/text/text_layout.cpp
     src/icons/icon_pack.cpp
     src/anim/anim.cpp
@@ -492,7 +493,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND BAMBOO_CORE_SOURCES
         src/platform/desktop/x11.cpp
         src/platform/desktop/wayland.cpp
-        src/platform/linux/file_portal.cpp)
+        src/platform/linux/file_portal.cpp
+        src/platform/linux/gio_dynamic.cpp)
 elseif(WIN32)
     list(APPEND BAMBOO_CORE_SOURCES src/platform/desktop/win32.cpp)
 elseif(APPLE)
@@ -589,6 +591,20 @@ if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC" AND NOT BAMBOO_NATIVE_WINDOWS)
     target_link_libraries(bamboo PRIVATE ICU::uc ICU::i18n)
 elseif(BAMBOO_NATIVE_WINDOWS)
     target_link_libraries(bamboo PRIVATE ICU::uc ICU::i18n ICU::data)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Compile against ICU headers but load libicuuc lazily with dlopen only for
+    # complex-script line breaking/bidi/cell widths. Basic Latin UI code never
+    # maps ICU (and libicudata) at startup.
+    if(ICU_INCLUDE_DIRS)
+        target_include_directories(bamboo PRIVATE ${ICU_INCLUDE_DIRS})
+    else()
+        get_target_property(_bamboo_icu_inc PkgConfig::ICU INTERFACE_INCLUDE_DIRECTORIES)
+        if(_bamboo_icu_inc)
+            target_include_directories(bamboo PRIVATE ${_bamboo_icu_inc})
+        endif()
+    endif()
+    target_compile_definitions(bamboo PRIVATE BAMBOO_ICU_DYNAMIC=1)
+    message(STATUS "Text: ICU loaded lazily at runtime (libicuuc not in DT_NEEDED)")
 else()
     target_link_libraries(bamboo PRIVATE PkgConfig::ICU)
 endif()
@@ -614,6 +630,20 @@ if(BAMBOO_GC_SECTIONS)
     else()
         target_compile_options(bamboo PRIVATE -ffunction-sections -fdata-sections)
         target_link_options(bamboo PRIVATE -Wl,--gc-sections)
+    endif()
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Curated public ABI: hides Dawn/Tint/SPIRV-Tools/Abseil/HarfBuzz/
+    # FreeType/GLFW/tree-sitter/libvterm and C++ runtime symbols from the
+    # dynamic symbol table while keeping bamboo, its C API and Dawn's C API.
+    target_link_options(bamboo PRIVATE
+        "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/bamboo_exports_linux.map"
+        "-Wl,--exclude-libs,ALL")
+    set_property(TARGET bamboo APPEND PROPERTY LINK_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/bamboo_exports_linux.map")
+    option(BAMBOO_STRIP_RELEASE "Strip non-public symbols from Release libbamboo.so" ON)
+    if(BAMBOO_STRIP_RELEASE AND CMAKE_BUILD_TYPE MATCHES "^(Release|MinSizeRel)$")
+        target_link_options(bamboo PRIVATE "-Wl,--strip-all")
     endif()
 endif()
 option(BAMBOO_LTO "Build libbamboo with link-time optimization" OFF)
@@ -687,9 +717,18 @@ if(BAMBOO_NATIVE_WINDOWS OR APPLE)
 elseif(BAMBOO_IME_IBUS)
     pkg_check_modules(BAMBOO_GIO QUIET IMPORTED_TARGET gio-2.0)
     if(BAMBOO_GIO_FOUND)
-        target_link_libraries(bamboo PRIVATE PkgConfig::BAMBOO_GIO)
+        # Headers are used at compile time; libgio is dlopen'ed only when the
+        # IBus backend is actually used, so it is not a DT_NEEDED at startup.
+        if(BAMBOO_GIO_INCLUDE_DIRS)
+            target_include_directories(bamboo PRIVATE ${BAMBOO_GIO_INCLUDE_DIRS})
+        else()
+            get_target_property(_bamboo_gio_inc PkgConfig::BAMBOO_GIO INTERFACE_INCLUDE_DIRECTORIES)
+            if(_bamboo_gio_inc)
+                target_include_directories(bamboo PRIVATE ${_bamboo_gio_inc})
+            endif()
+        endif()
         target_compile_definitions(bamboo PRIVATE BAMBOO_HAVE_IBUS=1)
-        message(STATUS "IME: IBus backend enabled (gio-2.0)")
+        message(STATUS "IME: IBus backend enabled (gio-2.0 loaded lazily at runtime)")
     else()
         message(STATUS "IME: IBus backend disabled (gio-2.0 not found)")
     endif()
@@ -703,9 +742,16 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     pkg_check_modules(BAMBOO_FILEPORTAL_GIO QUIET IMPORTED_TARGET gio-2.0)
     if(BAMBOO_FILEPORTAL_GIO_FOUND)
-        target_link_libraries(bamboo PRIVATE PkgConfig::BAMBOO_FILEPORTAL_GIO)
+        if(BAMBOO_FILEPORTAL_GIO_INCLUDE_DIRS)
+            target_include_directories(bamboo PRIVATE ${BAMBOO_FILEPORTAL_GIO_INCLUDE_DIRS})
+        else()
+            get_target_property(_bamboo_portal_inc PkgConfig::BAMBOO_FILEPORTAL_GIO INTERFACE_INCLUDE_DIRECTORIES)
+            if(_bamboo_portal_inc)
+                target_include_directories(bamboo PRIVATE ${_bamboo_portal_inc})
+            endif()
+        endif()
         target_compile_definitions(bamboo PRIVATE BAMBOO_HAVE_GIO=1)
-        message(STATUS "File portal: XDG Desktop Portal enabled (gio-2.0)")
+        message(STATUS "File portal: XDG Desktop Portal enabled (gio-2.0 loaded lazily at runtime)")
     else()
         message(STATUS "File portal: disabled (gio-2.0 not found)")
     endif()
@@ -1106,10 +1152,18 @@ endif()
 target_link_libraries(bamboo PRIVATE bamboo_vterm)
 
 # Google Fonts fetching (src/text/font_fetcher.cpp); optional at runtime.
+# On Linux libssl/libcrypto are dlopen'ed on first network fetch instead of
+# being DT_NEEDED at process start.
 find_package(OpenSSL QUIET)
 if(OpenSSL_FOUND)
-    target_link_libraries(bamboo PRIVATE OpenSSL::SSL OpenSSL::Crypto)
-    target_compile_definitions(bamboo PRIVATE BAMBOO_HAVE_OPENSSL=1)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_compile_definitions(bamboo PRIVATE
+            BAMBOO_HAVE_OPENSSL=1 BAMBOO_OPENSSL_DYNAMIC=1)
+        message(STATUS "Font fetch: OpenSSL loaded lazily at runtime (not in DT_NEEDED)")
+    else()
+        target_link_libraries(bamboo PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+        target_compile_definitions(bamboo PRIVATE BAMBOO_HAVE_OPENSSL=1)
+    endif()
 endif()
 
 # ── Layout system example ──────────────────────────────────────────────────
@@ -1458,7 +1512,8 @@ add_test(NAME ime COMMAND bamboo_ime_tests)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BAMBOO_FILEPORTAL_GIO_FOUND)
     add_executable(bamboo_file_portal_tests
         tests/file_portal_test.cpp
-        src/platform/linux/file_portal.cpp)
+        src/platform/linux/file_portal.cpp
+        src/platform/linux/gio_dynamic.cpp)
     target_link_libraries(bamboo_file_portal_tests PRIVATE
         PkgConfig::BAMBOO_FILEPORTAL_GIO)
     target_include_directories(bamboo_file_portal_tests PRIVATE

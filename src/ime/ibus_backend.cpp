@@ -39,6 +39,7 @@
 #include <cerrno>
 #include <csignal>
 #include <gio/gio.h>
+#include "../platform/linux/gio_dynamic.hpp"
 #endif
 
 namespace bamboo::ime {
@@ -224,16 +225,15 @@ GVariant* make_ibus_text_variant(const std::string& text) {
     g_variant_builder_init(&attr_list_variants, G_VARIANT_TYPE("av"));
     GVariantBuilder attr_list;
     g_variant_builder_init(&attr_list, G_VARIANT_TYPE("(sa{sv}av)"));
-    g_variant_builder_add(&attr_list, "s", "IBusAttrList");
+    platform::linux_gio::builder_add_string(&attr_list, "IBusAttrList");
     g_variant_builder_add_value(&attr_list, g_variant_builder_end(&attr_list_dict));
     g_variant_builder_add_value(&attr_list, g_variant_builder_end(&attr_list_variants));
     GVariant* attrlist = g_variant_ref_sink(g_variant_builder_end(&attr_list));
 
     GVariantBuilder text_attrs;
     g_variant_builder_init(&text_attrs, G_VARIANT_TYPE("a{sv}"));
-    GVariant* text_variant = g_variant_ref_sink(g_variant_new(
-        "(s@a{sv}sv)", "IBusText", g_variant_builder_end(&text_attrs), text.c_str(),
-        attrlist));
+    GVariant* text_variant = g_variant_ref_sink(
+        platform::linux_gio::new_ibus_text_tuple(text.c_str(), attrlist));
     g_variant_unref(attrlist);
     return text_variant;
 }
@@ -544,7 +544,8 @@ struct IbusImeBackend::Impl {
         GVariant* reply = g_dbus_connection_call_sync(
             impl->connection, impl->config.ibus.service_name.c_str(),
             impl->config.ibus.object_path.c_str(), kBusInterface, "CreateInputContext",
-            g_variant_new("(s)", impl->config.ibus.client_name.c_str()),
+            platform::linux_gio::new_tuple_1_string(
+                impl->config.ibus.client_name.c_str()),
             G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE,
             impl->config.ibus.connect_timeout_ms, nullptr, &error);
         if (!reply) {
@@ -564,9 +565,8 @@ struct IbusImeBackend::Impl {
             if (impl->loop) g_main_loop_quit(impl->loop);
             return;
         }
-        const gchar* path = nullptr;
-        g_variant_get(reply, "(&o)", &path);
-        const std::string context_path_copy = path ? path : "";
+        std::string context_path_copy;
+        platform::linux_gio::get_tuple_object_path(reply, context_path_copy);
         g_variant_unref(reply);
         {
             std::lock_guard<std::mutex> lock(impl->mutex);
@@ -577,9 +577,10 @@ struct IbusImeBackend::Impl {
         // FocusIn (IBus rejects FocusIn without the FOCUS capability).
         const uint32_t caps_mask =
             kIbusCapPreedit | kIbusCapLookupTable | kIbusCapFocus | kIbusCapSurrounding;
-        GVariant* caps_reply = impl->call(kInputContextInterface, "SetCapabilities",
-                                          g_variant_new("(u)", caps_mask), nullptr,
-                                          impl->config.ibus.call_timeout_ms);
+        GVariant* caps_reply = impl->call(
+            kInputContextInterface, "SetCapabilities",
+            platform::linux_gio::new_tuple_1_u32(caps_mask), nullptr,
+            impl->config.ibus.call_timeout_ms);
         if (caps_reply) g_variant_unref(caps_reply);
 
         impl->subscription = g_dbus_connection_signal_subscribe(
@@ -719,6 +720,11 @@ bool IbusImeBackend::start(const ImeConfig& config, const ImeHostContext& host,
             impl.state = ImeBackendState::Unavailable;
             return false;
         }
+    }
+    if (!platform::linux_gio::load()) {
+        if (error) *error = "GIO runtime library (libgio-2.0.so.0) is not available";
+        impl.state = ImeBackendState::Unavailable;
+        return false;
     }
     impl.capabilities = ImeCapabilities{};
     impl.capabilities.preedit = true;
@@ -886,13 +892,13 @@ bool IbusImeBackend::process_key_event(const ImeKeyEvent& event) {
     const uint32_t state = ibus_state_from_mods(event.mods);
     GVariant* reply = impl.call(
         kInputContextInterface, "ProcessKeyEvent",
-        g_variant_new("(uuu)", keyval, keycode, state), G_VARIANT_TYPE("(b)"),
-        impl.config.ibus.call_timeout_ms);
+        platform::linux_gio::new_tuple_3_u32(keyval, keycode, state),
+        G_VARIANT_TYPE("(b)"), impl.config.ibus.call_timeout_ms);
     if (!reply) return false;
-    gboolean handled = FALSE;
-    g_variant_get(reply, "(b)", &handled);
+    bool handled = false;
+    platform::linux_gio::get_tuple_boolean(reply, handled);
     g_variant_unref(reply);
-    return handled != FALSE;
+    return handled;
 #else
     (void)event;
     return false;
@@ -912,9 +918,10 @@ void IbusImeBackend::set_cursor_rect(const ImeRect& rect) {
     const int h = std::max(1, int((rect.h >= 0.0f ? rect.h + 0.5f : rect.h - 0.5f)));
     const char* method =
         impl.host.wayland ? "SetCursorLocationRelative" : "SetCursorLocation";
-    if (GVariant* reply = impl.call(kInputContextInterface, method,
-                                    g_variant_new("(iiii)", x, y, w, h), nullptr,
-                                    impl.config.ibus.call_timeout_ms)) {
+    if (GVariant* reply = impl.call(
+            kInputContextInterface, method,
+            platform::linux_gio::new_tuple_4_i32(x, y, w, h), nullptr,
+            impl.config.ibus.call_timeout_ms)) {
         g_variant_unref(reply);
     }
 #else
@@ -929,7 +936,8 @@ void IbusImeBackend::set_surrounding_text(const ImeSurroundingText& text) {
     const uint32_t cursor_chars = utf8_byte_to_char(text.text, text.cursor);
     const uint32_t anchor_chars = utf8_byte_to_char(text.text, text.anchor);
     GVariant* text_variant = make_ibus_text_variant(text.text);
-    GVariant* params = g_variant_new("(vuu)", text_variant, cursor_chars, anchor_chars);
+    GVariant* params =
+        platform::linux_gio::new_tuple_vuu(text_variant, cursor_chars, anchor_chars);
     g_variant_unref(text_variant);
     if (GVariant* reply = impl.call(
             kInputContextInterface, "SetSurroundingText", params, nullptr,
@@ -952,9 +960,10 @@ void IbusImeBackend::set_capabilities(const ImeCapabilities& capabilities) {
     if (capabilities.focus) mask |= kIbusCapFocus;
     if (capabilities.surrounding_text) mask |= kIbusCapSurrounding;
     if (mask == 0) mask = kIbusCapFocus;
-    if (GVariant* reply = impl.call(kInputContextInterface, "SetCapabilities",
-                                    g_variant_new("(u)", mask), nullptr,
-                                    impl.config.ibus.call_timeout_ms)) {
+    if (GVariant* reply = impl.call(
+            kInputContextInterface, "SetCapabilities",
+            platform::linux_gio::new_tuple_1_u32(mask), nullptr,
+            impl.config.ibus.call_timeout_ms)) {
         g_variant_unref(reply);
     }
 #else

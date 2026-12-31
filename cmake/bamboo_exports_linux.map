@@ -1,0 +1,20 @@
+/* Public ABI of libbamboo.so on Linux.
+ *
+ * Everything in the bamboo/ C++ API (including its RTTI/vtables), the C API
+ * (bamboo_*) and Dawn's C ABI used by public headers (wgpu*) stays exported.
+ * Implementation details of bundled Dawn, Tint, SPIRV-Tools, Abseil, HarfBuzz,
+ * FreeType, GLFW, tree-sitter, libvterm and the C++ runtime are local.
+ */
+{
+  global:
+    _ZN6bamboo*;
+    _ZNK6bamboo*;
+    _ZTVN6bamboo*;
+    _ZTIN6bamboo*;
+    _ZTSN6bamboo*;
+    _ZZN6bamboo*;
+    bamboo_*;
+    wgpu*;
+  local:
+    *;
+};

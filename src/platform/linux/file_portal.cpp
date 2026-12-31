@@ -15,6 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "file_portal.hpp"
+#include "gio_dynamic.hpp"
 
 #if defined(__linux__) && defined(BAMBOO_HAVE_GIO)
 
@@ -83,9 +84,10 @@ void on_response_signal(GDBusConnection* /*connection*/,
     if (parameters != nullptr &&
         g_variant_is_of_type(parameters, G_VARIANT_TYPE("(ua{sv})"))) {
         GVariant* results = nullptr;
-        g_variant_get(parameters, "(u@a{sv})", &response, &results);
-        result = parse_response(response, results);
-        if (results != nullptr) g_variant_unref(results);
+        if (linux_gio::get_response_u32_dict(parameters, response, results)) {
+            result = parse_response(response, results);
+            if (results != nullptr) g_variant_unref(results);
+        }
     }
 
     state->result = std::move(result);
@@ -165,10 +167,10 @@ GVariant* build_open_file_options(std::string_view handle_token,
     g_variant_builder_init(&options, G_VARIANT_TYPE("a{sv}"));
 
     const std::string token_text(handle_token);
-    g_variant_builder_add(&options, "{sv}", "handle_token",
-                          g_variant_new_string(token_text.c_str()));
-    g_variant_builder_add(&options, "{sv}", "multiple",
-                          g_variant_new_boolean(FALSE));
+    linux_gio::builder_add_dict_string_variant(
+        &options, "handle_token", g_variant_new_string(token_text.c_str()));
+    linux_gio::builder_add_dict_string_variant(
+        &options, "multiple", g_variant_new_boolean(FALSE));
 
     if (!pattern.empty()) {
         const std::string name_text(filter_name);
@@ -176,19 +178,19 @@ GVariant* build_open_file_options(std::string_view handle_token,
 
         GVariantBuilder patterns;
         g_variant_builder_init(&patterns, G_VARIANT_TYPE("as"));
-        g_variant_builder_add(&patterns, "s", pattern_text.c_str());
+        linux_gio::builder_add_string(&patterns, pattern_text.c_str());
 
         GVariantBuilder filter;
         g_variant_builder_init(&filter, G_VARIANT_TYPE("(sas)"));
-        g_variant_builder_add(&filter, "s", name_text.c_str());
+        linux_gio::builder_add_string(&filter, name_text.c_str());
         g_variant_builder_add_value(&filter, g_variant_builder_end(&patterns));
 
         GVariantBuilder filters;
         g_variant_builder_init(&filters, G_VARIANT_TYPE("a(sas)"));
         g_variant_builder_add_value(&filters, g_variant_builder_end(&filter));
 
-        g_variant_builder_add(&options, "{sv}", "filters",
-                              g_variant_builder_end(&filters));
+        linux_gio::builder_add_dict_string_variant(
+            &options, "filters", g_variant_builder_end(&filters));
     }
 
     return g_variant_builder_end(&options);
@@ -221,6 +223,7 @@ std::optional<std::string> parse_response(guint32 response, GVariant* results) {
 
 std::optional<std::string> pick_file(std::string_view filter_name,
                                      std::string_view pattern) {
+    if (!linux_gio::load()) return std::nullopt;
     GError* error = nullptr;
     GDBusConnection* connection =
         g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
@@ -260,7 +263,7 @@ std::optional<std::string> pick_file(std::string_view filter_name,
 
     GVariantBuilder args;
     g_variant_builder_init(&args, G_VARIANT_TYPE("(sa{sv})"));
-    g_variant_builder_add(&args, "s", "");
+    linux_gio::builder_add_string(&args, "");
     g_variant_builder_add_value(
         &args, build_open_file_options(handle_token, filter_name, pattern));
     GVariant* args_value = g_variant_ref_sink(g_variant_builder_end(&args));
@@ -276,10 +279,8 @@ std::optional<std::string> pick_file(std::string_view filter_name,
     const bool call_succeeded = reply != nullptr;
     guint returned_subscription = 0;
     if (call_succeeded) {
-        const gchar* returned_path_cstr = nullptr;
-        g_variant_get(reply, "(o)", &returned_path_cstr);
-        const std::string returned_path =
-            returned_path_cstr != nullptr ? returned_path_cstr : "";
+        std::string returned_path;
+        linux_gio::get_tuple_object_path(reply, returned_path);
         g_variant_unref(reply);
         reply = nullptr;
         if (!returned_path.empty() && returned_path != expected_path) {

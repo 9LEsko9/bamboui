@@ -38,6 +38,20 @@
 #if defined(__linux__)
 #include <dlfcn.h>
 #include <unistd.h>
+// The Linux library hides GLFW symbols from its dynamic exports, so call the
+// native accessors directly (the vendored GLFW is linked inside libbamboo).
+extern "C" {
+struct _XDisplay;
+typedef struct _XDisplay Display;
+Display* glfwGetX11Display(void);
+unsigned long glfwGetX11Window(GLFWwindow* window);
+#if defined(BAMBOO_GLFW_WAYLAND_SHELL)
+struct wl_display;
+struct wl_surface;
+struct wl_display* glfwGetWaylandDisplay(void);
+struct wl_surface* glfwGetWaylandWindow(GLFWwindow* window);
+#endif
+}
 #elif defined(_WIN32)
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
@@ -303,39 +317,35 @@ bool Context::capture_native(GLFWwindow* window, NativeSurface& out) {
     // GLFW/Cocoa accessors and the Dawn surface lifecycle run on the UI thread.
     // Device creation is the only phase allowed to run in the background.
 #if defined(__linux__)
-    // GLFW may be built with X11 only, Wayland only, or both. The native
-    // accessors are resolved at runtime so BamboUI links against any build.
-    using GetDisplayFn = void* (*)();
-    using GetX11WindowFn = unsigned long (*)(GLFWwindow*);
-    using GetWaylandWindowFn = void* (*)(GLFWwindow*);
-
-    auto* get_x11_display = reinterpret_cast<GetDisplayFn>(dlsym(RTLD_DEFAULT, "glfwGetX11Display"));
-    auto* get_x11_window = reinterpret_cast<GetX11WindowFn>(dlsym(RTLD_DEFAULT, "glfwGetX11Window"));
-    auto* get_wayland_display =
-        reinterpret_cast<GetDisplayFn>(dlsym(RTLD_DEFAULT, "glfwGetWaylandDisplay"));
-    auto* get_wayland_window =
-        reinterpret_cast<GetWaylandWindowFn>(dlsym(RTLD_DEFAULT, "glfwGetWaylandWindow"));
-
     // With both backends built in, asking the inactive one reports an error.
     bool on_wayland = false;
-#ifdef GLFW_PLATFORM_WAYLAND // GLFW 3.4
-    using GetPlatformFn = int (*)();
-    auto* get_platform = reinterpret_cast<GetPlatformFn>(dlsym(RTLD_DEFAULT, "glfwGetPlatform"));
-    on_wayland = get_platform && get_platform() == GLFW_PLATFORM_WAYLAND;
+#if defined(BAMBOO_GLFW_WAYLAND_SHELL) && defined(GLFW_PLATFORM_WAYLAND)
+    on_wayland = glfwGetPlatform() == GLFW_PLATFORM_WAYLAND;
 #endif
 
-    if (!on_wayland && get_x11_display && get_x11_window && get_x11_display() != nullptr) {
-        out.display = get_x11_display();
-        out.x11_window = uint64_t(get_x11_window(window));
+    if (!on_wayland) {
+        Display* display = glfwGetX11Display();
+        if (!display) {
+            BAMBOO_ERROR("WebGPU: no X11 display available");
+            return false;
+        }
+        out.display = display;
+        out.x11_window = uint64_t(glfwGetX11Window(window));
         out.wayland = false;
-    } else if (get_wayland_display && get_wayland_window &&
-               get_wayland_display() != nullptr) {
-        out.display = get_wayland_display();
-        out.handle = get_wayland_window(window);
-        out.wayland = true;
     } else {
-        BAMBOO_ERROR("WebGPU: no X11/Wayland display available");
+#if defined(BAMBOO_GLFW_WAYLAND_SHELL)
+        wl_display* display = glfwGetWaylandDisplay();
+        if (!display) {
+            BAMBOO_ERROR("WebGPU: no Wayland display available");
+            return false;
+        }
+        out.display = display;
+        out.handle = glfwGetWaylandWindow(window);
+        out.wayland = true;
+#else
+        BAMBOO_ERROR("WebGPU: Wayland support is not built in");
         return false;
+#endif
     }
 #elif defined(_WIN32)
     out.display = GetModuleHandle(nullptr);

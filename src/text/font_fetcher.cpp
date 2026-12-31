@@ -37,10 +37,120 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #endif
+#if defined(BAMBOO_OPENSSL_DYNAMIC)
+#include <dlfcn.h>
+#endif
 
 namespace bamboo::txt {
 
 namespace {
+
+#if defined(BAMBOO_HAVE_OPENSSL)
+// OpenSSL is only needed when a Google Font stylesheet is actually fetched.
+// On Linux it is loaded with dlopen on first network fetch, so applications
+// that use cached/bundled fonts never map libssl/libcrypto at startup.
+struct OpenSslApi {
+    decltype(&::TLS_client_method) tls_client_method = nullptr;
+    decltype(&::SSL_CTX_new) SSL_CTX_new = nullptr;
+    decltype(&::SSL_CTX_free) SSL_CTX_free = nullptr;
+    decltype(&::SSL_CTX_set_verify) SSL_CTX_set_verify = nullptr;
+    decltype(&::SSL_CTX_set_default_verify_paths) SSL_CTX_set_default_verify_paths = nullptr;
+    decltype(&::SSL_new) SSL_new = nullptr;
+    decltype(&::SSL_free) SSL_free = nullptr;
+    decltype(&::SSL_ctrl) SSL_ctrl = nullptr;
+    decltype(&::SSL_get0_param) SSL_get0_param = nullptr;
+    decltype(&::SSL_set_connect_state) SSL_set_connect_state = nullptr;
+    decltype(&::X509_VERIFY_PARAM_set1_host) X509_VERIFY_PARAM_set1_host = nullptr;
+    decltype(&::BIO_new) BIO_new = nullptr;
+    decltype(&::BIO_f_ssl) BIO_f_ssl = nullptr;
+    decltype(&::BIO_new_connect) BIO_new_connect = nullptr;
+    decltype(&::BIO_push) BIO_push = nullptr;
+    decltype(&::BIO_ctrl) BIO_ctrl = nullptr;
+    decltype(&::BIO_write) BIO_write = nullptr;
+    decltype(&::BIO_read) BIO_read = nullptr;
+    decltype(&::BIO_free) BIO_free = nullptr;
+    bool loaded = false;
+};
+
+OpenSslApi& openssl_api() {
+    static OpenSslApi api = [] {
+        OpenSslApi out;
+#if defined(BAMBOO_OPENSSL_DYNAMIC)
+        void* ssl = dlopen("libssl.so.3", RTLD_NOW | RTLD_LOCAL);
+        if (!ssl) ssl = dlopen("libssl.so.1.1", RTLD_NOW | RTLD_LOCAL);
+        if (!ssl) ssl = dlopen("libssl.so", RTLD_NOW | RTLD_LOCAL);
+        void* crypto = dlopen("libcrypto.so.3", RTLD_NOW | RTLD_LOCAL);
+        if (!crypto) crypto = dlopen("libcrypto.so.1.1", RTLD_NOW | RTLD_LOCAL);
+        if (!crypto) crypto = dlopen("libcrypto.so", RTLD_NOW | RTLD_LOCAL);
+        if (!ssl || !crypto) {
+            if (ssl) dlclose(ssl);
+            if (crypto) dlclose(crypto);
+            return out;
+        }
+        auto sym = [&](void* handle, const char* name) -> void* {
+            return dlsym(handle, name);
+        };
+        auto sym2 = [&](const char* name) -> void* {
+            void* p = sym(ssl, name);
+            return p ? p : sym(crypto, name);
+        };
+        out.tls_client_method = reinterpret_cast<decltype(out.tls_client_method)>(sym(ssl, "TLS_client_method"));
+        out.SSL_CTX_new = reinterpret_cast<decltype(out.SSL_CTX_new)>(sym(ssl, "SSL_CTX_new"));
+        out.SSL_CTX_free = reinterpret_cast<decltype(out.SSL_CTX_free)>(sym(ssl, "SSL_CTX_free"));
+        out.SSL_CTX_set_verify = reinterpret_cast<decltype(out.SSL_CTX_set_verify)>(sym(ssl, "SSL_CTX_set_verify"));
+        out.SSL_CTX_set_default_verify_paths =
+            reinterpret_cast<decltype(out.SSL_CTX_set_default_verify_paths)>(
+                sym(ssl, "SSL_CTX_set_default_verify_paths"));
+        out.SSL_new = reinterpret_cast<decltype(out.SSL_new)>(sym(ssl, "SSL_new"));
+        out.SSL_free = reinterpret_cast<decltype(out.SSL_free)>(sym(ssl, "SSL_free"));
+        out.SSL_ctrl = reinterpret_cast<decltype(out.SSL_ctrl)>(sym(ssl, "SSL_ctrl"));
+        out.SSL_get0_param = reinterpret_cast<decltype(out.SSL_get0_param)>(sym(ssl, "SSL_get0_param"));
+        out.SSL_set_connect_state =
+            reinterpret_cast<decltype(out.SSL_set_connect_state)>(sym(ssl, "SSL_set_connect_state"));
+        out.X509_VERIFY_PARAM_set1_host =
+            reinterpret_cast<decltype(out.X509_VERIFY_PARAM_set1_host)>(
+                sym2("X509_VERIFY_PARAM_set1_host"));
+        out.BIO_new = reinterpret_cast<decltype(out.BIO_new)>(sym2("BIO_new"));
+        out.BIO_f_ssl = reinterpret_cast<decltype(out.BIO_f_ssl)>(sym2("BIO_f_ssl"));
+        out.BIO_new_connect = reinterpret_cast<decltype(out.BIO_new_connect)>(sym2("BIO_new_connect"));
+        out.BIO_push = reinterpret_cast<decltype(out.BIO_push)>(sym2("BIO_push"));
+        out.BIO_ctrl = reinterpret_cast<decltype(out.BIO_ctrl)>(sym2("BIO_ctrl"));
+        out.BIO_write = reinterpret_cast<decltype(out.BIO_write)>(sym2("BIO_write"));
+        out.BIO_read = reinterpret_cast<decltype(out.BIO_read)>(sym2("BIO_read"));
+        out.BIO_free = reinterpret_cast<decltype(out.BIO_free)>(sym2("BIO_free"));
+        out.loaded = out.tls_client_method && out.SSL_CTX_new && out.SSL_CTX_free &&
+                     out.SSL_CTX_set_verify && out.SSL_CTX_set_default_verify_paths &&
+                     out.SSL_new && out.SSL_free && out.SSL_ctrl && out.SSL_get0_param &&
+                     out.SSL_set_connect_state && out.X509_VERIFY_PARAM_set1_host &&
+                     out.BIO_new && out.BIO_f_ssl && out.BIO_new_connect && out.BIO_push &&
+                     out.BIO_ctrl && out.BIO_write && out.BIO_read && out.BIO_free;
+#else
+        out.tls_client_method = &TLS_client_method;
+        out.SSL_CTX_new = &SSL_CTX_new;
+        out.SSL_CTX_free = &SSL_CTX_free;
+        out.SSL_CTX_set_verify = &SSL_CTX_set_verify;
+        out.SSL_CTX_set_default_verify_paths = &SSL_CTX_set_default_verify_paths;
+        out.SSL_new = &SSL_new;
+        out.SSL_free = &SSL_free;
+        out.SSL_ctrl = &SSL_ctrl;
+        out.SSL_get0_param = &SSL_get0_param;
+        out.SSL_set_connect_state = &SSL_set_connect_state;
+        out.X509_VERIFY_PARAM_set1_host = &X509_VERIFY_PARAM_set1_host;
+        out.BIO_new = &BIO_new;
+        out.BIO_f_ssl = &BIO_f_ssl;
+        out.BIO_new_connect = &BIO_new_connect;
+        out.BIO_push = &BIO_push;
+        out.BIO_ctrl = &BIO_ctrl;
+        out.BIO_write = &BIO_write;
+        out.BIO_read = &BIO_read;
+        out.BIO_free = &BIO_free;
+        out.loaded = true;
+#endif
+        return out;
+    }();
+    return api;
+}
+#endif
 
 // An ancient UA makes Google Fonts serve plain TTF (FreeType cannot read
 // woff2). This is the classic css2 compatibility behavior servers key on.
@@ -109,6 +219,11 @@ bool parse_https_url(const std::string& url, UrlParts& out) {
 
 bool fetch_https_once(const std::string& url, std::string& out, std::string& redirect_to) {
 #if defined(BAMBOO_HAVE_OPENSSL)
+    OpenSslApi& api = openssl_api();
+    if (!api.loaded) {
+        BAMBOO_WARN("font fetch: OpenSSL runtime libraries are not available");
+        return false;
+    }
     UrlParts parts;
     if (!parse_https_url(url, parts)) {
         BAMBOO_WARN("font fetch: unsupported URL '%s'", url.c_str());
@@ -117,36 +232,38 @@ bool fetch_https_once(const std::string& url, std::string& out, std::string& red
     out.clear();
     redirect_to.clear();
 
-    SSL_CTX* ctx = SSL_CTX_new(TLS_client_method());
+    SSL_CTX* ctx = api.SSL_CTX_new(api.tls_client_method());
     if (!ctx) return false;
-    SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, nullptr);
-    SSL_CTX_set_default_verify_paths(ctx);
+    api.SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, nullptr);
+    api.SSL_CTX_set_default_verify_paths(ctx);
 
-    SSL* ssl = SSL_new(ctx);
+    SSL* ssl = api.SSL_new(ctx);
     BIO* bio = nullptr;
     bool ok = false;
     if (ssl) {
-        SSL_set_tlsext_host_name(ssl, parts.host.c_str());
-        if (X509_VERIFY_PARAM* param = SSL_get0_param(ssl)) {
-            X509_VERIFY_PARAM_set1_host(param, parts.host.c_str(), 0);
+        api.SSL_ctrl(ssl, SSL_CTRL_SET_TLSEXT_HOSTNAME,
+                     TLSEXT_NAMETYPE_host_name,
+                     const_cast<char*>(parts.host.c_str()));
+        if (X509_VERIFY_PARAM* param = api.SSL_get0_param(ssl)) {
+            api.X509_VERIFY_PARAM_set1_host(param, parts.host.c_str(), 0);
         }
-        SSL_set_connect_state(ssl);
-        BIO* sbio = BIO_new(BIO_f_ssl());
-        BIO_set_ssl(sbio, ssl, BIO_CLOSE);
-        BIO* conn = BIO_new_connect((parts.host + ":" + parts.port).c_str());
-        bio = BIO_push(sbio, conn);
-        BIO_set_nbio(bio, 0);
+        api.SSL_set_connect_state(ssl);
+        BIO* sbio = api.BIO_new(api.BIO_f_ssl());
+        if (sbio) api.BIO_ctrl(sbio, BIO_C_SET_SSL, BIO_CLOSE, ssl);
+        BIO* conn = api.BIO_new_connect((parts.host + ":" + parts.port).c_str());
+        bio = api.BIO_push(sbio, conn);
+        if (bio) api.BIO_ctrl(bio, BIO_C_SET_NBIO, 0, nullptr);
     }
-    if (bio && BIO_do_connect(bio) == 1) {
+    if (bio && api.BIO_ctrl(bio, BIO_C_DO_STATE_MACHINE, 0, nullptr) == 1) {
         const std::string request = "GET " + parts.path + " HTTP/1.1\r\nHost: " +
                                     parts.host + "\r\nUser-Agent: " + kFontUserAgent +
                                     "\r\nAccept: */*\r\nConnection: close\r\n\r\n";
-        if (BIO_write(bio, request.data(), int(request.size())) ==
+        if (api.BIO_write(bio, request.data(), int(request.size())) ==
             int(request.size())) {
             std::string raw;
             char buffer[16384];
             while (true) {
-                const int n = BIO_read(bio, buffer, sizeof(buffer));
+                const int n = api.BIO_read(bio, buffer, sizeof(buffer));
                 if (n <= 0) break;
                 raw.append(buffer, size_t(n));
             }
@@ -196,8 +313,9 @@ bool fetch_https_once(const std::string& url, std::string& out, std::string& red
             }
         }
     }
-    if (bio) BIO_free(bio); // BIO_CLOSE releases the SSL* too
-    SSL_CTX_free(ctx);
+    if (bio) api.BIO_free(bio); // BIO_CLOSE releases the SSL* too
+    else if (ssl) api.SSL_free(ssl);
+    api.SSL_CTX_free(ctx);
     return ok;
 #else
     (void)url;

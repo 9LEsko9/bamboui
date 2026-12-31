@@ -259,7 +259,7 @@ button.hover_style(hover);
   usa `cursor_light`, el host repinta en cada movimiento del puntero.
 - No portado (no existe en una lente aislada): cohesión entre lentes,
   gotas y blobs, bends `radial` y `bezel`, luz de pulsación y glow de
-  selección. Ver [el plan](../pendientes/liquid-glass.md).
+  selección.
 
 ## Props del manifiesto
 
@@ -345,4 +345,3 @@ Son datos del manifiesto: cambiarlas recarga en caliente con la ventana abierta.
 
 - [Renderer](../architecture/renderer.md) — barreras, servicio de backdrop, orden de pintado.
 - [Índice de componentes](README.md)
-- [Plan de liquid glass](../pendientes/liquid-glass.md)

@@ -153,7 +153,6 @@ int main() {
 | --- | --- |
 | [Setup de desarrollo](contributing/setup.md) | Build, tests (`ctest`), ejemplos y la herramienta de benchmarks. |
 | [Reglas de arquitectura](contributing/architecture-rules.md) | Los invariantes que mantienen el core genérico y los componentes como carpetas. |
-| [Pendientes](pendientes/README.md) | Trabajo futuro decidido y no implementado, con su puerta de decisión (p. ej. carga por componente vía dlopen). |
 
 ## Rutas de lectura
 

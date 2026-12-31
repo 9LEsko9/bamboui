@@ -256,7 +256,7 @@ button.hover_style(hover);
   use `cursor_light`, the host repaints on every pointer move.
 - Not ported (does not exist in an isolated lens): cohesion between lenses,
   droplets and blobs, `radial` and `bezel` bends, press light, and selection
-  glow. See [the plan](../pendientes/liquid-glass.md).
+  glow.
 
 ## Manifest props
 
@@ -342,4 +342,3 @@ They are manifest data: changing them hot-reloads with the window open. Full cat
 
 - [Renderer](../architecture/renderer.md) — barriers, backdrop service, paint order.
 - [Component index](README.md)
-- [Liquid glass plan](../pendientes/liquid-glass.md)

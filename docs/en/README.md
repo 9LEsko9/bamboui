@@ -155,7 +155,6 @@ int main() {
 | [CI, releases and docs sync](contributing/ci-and-releases.md) | GitHub Actions CI (Linux/Windows), odometer versioning, changelog protocol, the `up` command pack, release artifacts, forks and the Cloudflare Pages docs sync toggle. |
 | [Changelog format](../changelog/README.md) | Changelog file protocol: short release body vs extended website content, validation and extraction commands. |
 | [Architecture rules](contributing/architecture-rules.md) | The invariants that keep the core generic and components as folders. |
-| [Pending work](pendientes/README.md) | Decided but unimplemented future work, with its decision gate (e.g., per-component loading via dlopen). |
 
 ## Reading paths
 

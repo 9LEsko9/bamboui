@@ -1,10 +1,12 @@
-//! Deterministic random dashboard benchmark scene for iced.
+//! Deterministic random dashboard benchmark scene for iced — v6 optimized.
 //!
-//! Mirrors `BamboUI/examples/random_bench`, GPUI's
-//! `crates/gpui/examples/random_bench.rs`, and `egui/examples/random_bench`:
-//! same seed, 25 cards, palette, 32-bar live footer, and window size.
-//! `BENCH_ANIM=0` runs statically (no timer); `BENCH_ANIM=1` (default) ticks
-//! at 60 Hz via an iced `time::every` subscription.
+//! Mirrors `BamboUI/examples/random_bench`, GPUI's `random_bench` and
+//! `egui/examples/random_bench`: same seed, 25 static cards, palette, 32-bar
+//! live footer and window size. The canvas splits into a cached static layer
+//! (`canvas::Cache`: background, header titles, all 25 cards, footer chrome and
+//! LIVE SIGNAL label) and a small dynamic layer (frame pill, live frame text,
+//! 32 bars). `BENCH_ANIM=0` runs statically (no timer); `BENCH_ANIM=1`
+//! (default) ticks from `window::frames()`.
 
 use std::io::Write as _;
 use std::sync::OnceLock;
@@ -16,10 +18,12 @@ use iced::advanced::text::{LineHeight, Paragraph as _, Text as CoreText};
 use iced::alignment::Vertical;
 use iced::font::Weight;
 use iced::mouse;
-use iced::time;
 use iced::widget::canvas;
 use iced::widget::text;
-use iced::{Color, Fill, Font, Pixels, Point, Rectangle, Renderer, Size, Subscription, Task, Theme, Widget};
+use iced::{
+    Color, Fill, Font, Pixels, Point, Rectangle, Renderer, Size, Subscription, Task, Theme,
+    Widget, window,
+};
 use iced::backend::{Api, Backend};
 
 const CARDS: usize = 25;
@@ -198,7 +202,13 @@ fn draw_text(
     });
 }
 
-fn draw_card(frame: &mut canvas::Frame, rect: Rectangle, index: usize, data: CardData, metrics: &Metrics) {
+fn draw_card(
+    frame: &mut canvas::Frame,
+    rect: Rectangle,
+    index: usize,
+    data: CardData,
+    metrics: &Metrics,
+) {
     let accent = color(PALETTE[data.accent % PALETTE.len()]);
     draw_rounded_rect(
         frame,
@@ -293,9 +303,37 @@ fn draw_card(frame: &mut canvas::Frame, rect: Rectangle, index: usize, data: Car
     );
 }
 
-fn draw_scene(frame: &mut canvas::Frame, cards: &[CardData; CARDS], frame_idx: u64, metrics: &Metrics) {
-    let screen_w = frame.width();
-    let screen_h = frame.height();
+fn footer_geometry(screen_w: f32, metrics: &Metrics) -> (Rectangle, Rectangle) {
+    let content_x = 24.0;
+    let content_y = 24.0;
+    let content_w = (screen_w - 48.0).max(0.0);
+    let grid_y = content_y + 46.0 + 14.0;
+    let gap = 12.0;
+    let card_h = 100.0;
+    let footer_y = grid_y + 5.0 * card_h + 4.0 * gap + 14.0;
+    let footer = Rectangle {
+        x: content_x,
+        y: footer_y,
+        width: content_w,
+        height: 78.0,
+    };
+    let inner = Rectangle {
+        x: footer.x + 14.0,
+        y: footer.y + 14.0,
+        width: footer.width - 28.0,
+        height: footer.height - 28.0,
+    };
+    let _ = metrics;
+    (footer, inner)
+}
+
+fn draw_static_scene(
+    frame: &mut canvas::Frame,
+    cards: &[CardData; CARDS],
+    metrics: &Metrics,
+    screen_w: f32,
+    screen_h: f32,
+) {
     frame.fill_rectangle(Point::ORIGIN, Size::new(screen_w, screen_h), BG);
 
     let content_x = 24.0;
@@ -303,7 +341,6 @@ fn draw_scene(frame: &mut canvas::Frame, cards: &[CardData; CARDS], frame_idx: u
     let content_w = (screen_w - 48.0).max(0.0);
     let _ = screen_h;
 
-    // Header: height 46, items center, justify between.
     let header_y = content_y;
     let title = "Random UI Benchmark";
     let subtitle = "seed 0x5EED1234 · 25 cards · 32 bars";
@@ -332,6 +369,62 @@ fn draw_scene(frame: &mut canvas::Frame, cards: &[CardData; CARDS], frame_idx: u
         Vertical::Top,
     );
 
+    let grid_y = header_y + 46.0 + 14.0;
+    let gap = 12.0;
+    let card_h = 100.0;
+    let card_w = ((content_w - 4.0 * gap) / 5.0).max(0.0);
+    for row in 0..5 {
+        for col in 0..5 {
+            let index = row * 5 + col;
+            let card_rect = Rectangle {
+                x: content_x + col as f32 * (card_w + gap),
+                y: grid_y + row as f32 * (card_h + gap),
+                width: card_w,
+                height: card_h,
+            };
+            draw_card(frame, card_rect, index, cards[index], metrics);
+        }
+    }
+
+    let (footer, inner) = footer_geometry(screen_w, metrics);
+    draw_rounded_rect(
+        frame,
+        footer.x,
+        footer.y,
+        footer.width,
+        footer.height,
+        14.0,
+        SURFACE,
+        Some(BORDER),
+    );
+
+    let live_title = "LIVE SIGNAL";
+    let live_h = metrics.live_title_h + 2.0 + metrics.live_frame_h;
+    let live_y = inner.y + (inner.height - live_h) / 2.0;
+    draw_text(
+        frame,
+        live_title.to_owned(),
+        inner.x,
+        live_y,
+        9.5,
+        MUTED,
+        Weight::Semibold,
+        text::Alignment::Left,
+        Vertical::Top,
+    );
+}
+
+fn draw_dynamic_scene(
+    frame: &mut canvas::Frame,
+    frame_idx: u64,
+    metrics: &Metrics,
+    screen_w: f32,
+) {
+    let content_x = 24.0;
+    let content_y = 24.0;
+    let content_w = (screen_w - 48.0).max(0.0);
+    let header_y = content_y;
+
     let pill_w = metrics.pill_w;
     let pill_h = 30.0;
     let pill_x = content_x + content_w - pill_w;
@@ -358,69 +451,15 @@ fn draw_scene(frame: &mut canvas::Frame, cards: &[CardData; CARDS], frame_idx: u
         Vertical::Center,
     );
 
-    // Grid: 5x5 cards, height 100, gap 12.
-    let grid_y = header_y + 46.0 + 14.0;
-    let gap = 12.0;
-    let card_h = 100.0;
-    let card_w = ((content_w - 4.0 * gap) / 5.0).max(0.0);
-    for row in 0..5 {
-        for col in 0..5 {
-            let index = row * 5 + col;
-            let card_rect = Rectangle {
-                x: content_x + col as f32 * (card_w + gap),
-                y: grid_y + row as f32 * (card_h + gap),
-                width: card_w,
-                height: card_h,
-            };
-            draw_card(frame, card_rect, index, cards[index], metrics);
-        }
-    }
-
-    // Footer: height 78, padding 14, radius 14.
-    let footer_y = grid_y + 5.0 * card_h + 4.0 * gap + 14.0;
-    let footer = Rectangle {
-        x: content_x,
-        y: footer_y,
-        width: content_w,
-        height: 78.0,
-    };
-    draw_rounded_rect(
-        frame,
-        footer.x,
-        footer.y,
-        footer.width,
-        footer.height,
-        14.0,
-        SURFACE,
-        Some(BORDER),
-    );
-    let inner = Rectangle {
-        x: footer.x + 14.0,
-        y: footer.y + 14.0,
-        width: footer.width - 28.0,
-        height: footer.height - 28.0,
-    };
-
-    let live_title = "LIVE SIGNAL";
-    let live_frame = format!("frame {frame_idx:04}");
-    let live_h = metrics.live_title_h + 2.0 + metrics.live_frame_h;
+    let (_footer, inner) = footer_geometry(screen_w, metrics);
+    let live_title_h = metrics.live_title_h;
+    let live_h = live_title_h + 2.0 + metrics.live_frame_h;
     let live_y = inner.y + (inner.height - live_h) / 2.0;
     draw_text(
         frame,
-        live_title.to_owned(),
+        format!("frame {frame_idx:04}"),
         inner.x,
-        live_y,
-        9.5,
-        MUTED,
-        Weight::Semibold,
-        text::Alignment::Left,
-        Vertical::Top,
-    );
-    draw_text(
-        frame,
-        live_frame,
-        inner.x,
-        live_y + metrics.live_title_h + 2.0,
+        live_y + live_title_h + 2.0,
         11.0,
         FOOTER_FG,
         Weight::Normal,
@@ -462,6 +501,7 @@ struct Bench {
     started: Instant,
     printed_first_render: AtomicBool,
     metrics: OnceLock<Metrics>,
+    static_cache: canvas::Cache,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -481,6 +521,7 @@ impl Bench {
             started,
             printed_first_render: AtomicBool::new(false),
             metrics: OnceLock::new(),
+            static_cache: canvas::Cache::new(),
         }
     }
 
@@ -497,7 +538,7 @@ impl Bench {
 
     fn subscription(&self) -> Subscription<Message> {
         if self.animate {
-            time::every(time::Duration::from_micros(16_667)).map(|_| Message::Tick)
+            window::frames().map(|_| Message::Tick)
         } else {
             Subscription::none()
         }
@@ -525,9 +566,14 @@ impl canvas::Program<Message> for Bench {
         }
 
         let metrics = self.metrics.get_or_init(|| compute_metrics(&self.cards));
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        draw_scene(&mut frame, &self.cards, self.frame, metrics);
-        vec![frame.into_geometry()]
+        let size = bounds.size();
+        let cards = &self.cards;
+        let static_geometry = self.static_cache.draw(renderer, size, |frame| {
+            draw_static_scene(frame, cards, metrics, size.width, size.height);
+        });
+        let mut frame = canvas::Frame::new(renderer, size);
+        draw_dynamic_scene(&mut frame, self.frame, metrics, size.width);
+        vec![static_geometry, frame.into_geometry()]
     }
 }
 

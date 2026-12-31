@@ -6,9 +6,11 @@
 //! Deterministic random dashboard benchmark scene for Freya.
 //!
 //! Mirrors `examples/random_bench` in BamboUI and the other framework benchmark
-//! apps: same seed, 25 cards, palette, 32-bar live footer, 1080x760 window and
-//! BENCH_ANIM contract. Set BENCH_ANIM=0 for static; BENCH_ANIM=1 (default) ticks
-//! at 60 Hz. Prints FIRST_RENDER_US once on the first paint callback.
+//! apps: same seed, 25 static cards, palette, 32-bar live footer, 1080x760
+//! window and BENCH_ANIM contract. The root is static; the frame pill, live
+//! frame readout and bars are Freya Radio components subscribed to Pill,
+//! LiveFrame and Bars channels. Set BENCH_ANIM=0 for static; BENCH_ANIM=1
+//! (default) ticks at 60 Hz. Prints FIRST_RENDER_US once on the first paint.
 
 use std::{
     env,
@@ -20,9 +22,11 @@ use std::{
 };
 
 use async_io::Timer;
-use freya::prelude::*;
+use freya::{prelude::*, radio::*};
 use futures_lite::stream::StreamExt;
 
+const CARDS: usize = 25;
+const BARS: usize = 32;
 const BG: (u8, u8, u8) = (0x0B, 0x10, 0x18);
 const SURFACE: (u8, u8, u8) = (0x11, 0x1A, 0x24);
 const SURFACE_ALT: (u8, u8, u8) = (0x1C, 0x28, 0x36);
@@ -34,6 +38,7 @@ const MUTED: (u8, u8, u8) = (0x8F, 0xA3, 0xB8);
 const PILL_BG: (u8, u8, u8) = (0x12, 0x1B, 0x26);
 const PILL_BORDER: (u8, u8, u8) = (0x24, 0x34, 0x46);
 const PILL_FG: (u8, u8, u8) = (0x9F, 0xB3, 0xC8);
+const FOOTER_FG: (u8, u8, u8) = (0xD7, 0xE3, 0xEF);
 const PALETTE: [(u8, u8, u8); 8] = [
     (0x60, 0xA5, 0xFA),
     (0xF4, 0x72, 0xB6),
@@ -49,12 +54,57 @@ static START: OnceLock<Instant> = OnceLock::new();
 static FIRST_RENDER: AtomicBool = AtomicBool::new(false);
 static FPS: OnceLock<Mutex<(u64, Instant)>> = OnceLock::new();
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct CardData {
     value: u32,
     progress: u32,
     accent: usize,
+    #[allow(dead_code)]
     code: u32,
+}
+
+struct BenchState {
+    cards: [CardData; CARDS],
+    frame: u64,
+}
+
+impl BenchState {
+    fn new() -> Self {
+        let mut seed = 0x5EED_1234u32;
+        let cards = std::array::from_fn(|_| CardData {
+            value: next_rand(&mut seed) % 1000,
+            progress: next_rand(&mut seed) % 101,
+            accent: (next_rand(&mut seed) % 8) as usize,
+            code: next_rand(&mut seed) % 9000 + 1000,
+        });
+        Self { cards, frame: 0 }
+    }
+
+    fn advance(&mut self) {
+        self.frame = self.frame.wrapping_add(1);
+    }
+}
+
+#[derive(PartialEq, Eq, Clone, Debug, Copy, Hash, PartialOrd, Ord)]
+enum BenchChannel {
+    Tick,
+    Bars,
+    Pill,
+    LiveFrame,
+}
+
+impl RadioChannel<BenchState> for BenchChannel {
+    fn derive_channel(self, _state: &BenchState) -> Vec<Self> {
+        match self {
+            BenchChannel::Tick => vec![
+                BenchChannel::Tick,
+                BenchChannel::Bars,
+                BenchChannel::Pill,
+                BenchChannel::LiveFrame,
+            ],
+            other => vec![other],
+        }
+    }
 }
 
 fn env_enabled(name: &str, default: bool) -> bool {
@@ -69,23 +119,6 @@ fn next_rand(state: &mut u32) -> u32 {
     *state ^= *state >> 17;
     *state ^= *state << 5;
     *state
-}
-
-fn cards() -> Vec<CardData> {
-    static CARDS: OnceLock<Vec<CardData>> = OnceLock::new();
-    CARDS
-        .get_or_init(|| {
-            let mut seed = 0x5EED_1234u32;
-            (0..25)
-                .map(|_| CardData {
-                    value: next_rand(&mut seed) % 1000,
-                    progress: next_rand(&mut seed) % 101,
-                    accent: (next_rand(&mut seed) % 8) as usize,
-                    code: next_rand(&mut seed) % 9000 + 1000,
-                })
-                .collect()
-        })
-        .clone()
 }
 
 fn log_render() {
@@ -124,6 +157,73 @@ fn txt(text: impl Into<std::borrow::Cow<'static, str>>, size: f32, color: (u8, u
         .font_size(size)
         .color(color)
         .font_weight(weight)
+}
+
+#[derive(PartialEq)]
+struct FramePill;
+
+impl Component for FramePill {
+    fn render(&self) -> impl IntoElement {
+        let radio = use_radio::<BenchState, BenchChannel>(BenchChannel::Pill);
+        let frame = radio.read().frame;
+        rect()
+            .height(Size::px(30.))
+            .padding((0., 12.))
+            .corner_radius(9.)
+            .background(PILL_BG)
+            .border(
+                Border::new()
+                    .alignment(BorderAlignment::Inner)
+                    .fill(PILL_BORDER)
+                    .width(1.),
+            )
+            .center()
+            .child(txt(
+                format!("FRAME {frame:04}"),
+                12.,
+                PILL_FG,
+                FontWeight::SEMI_BOLD,
+            ))
+    }
+}
+
+#[derive(PartialEq)]
+struct LiveFrame;
+
+impl Component for LiveFrame {
+    fn render(&self) -> impl IntoElement {
+        let radio = use_radio::<BenchState, BenchChannel>(BenchChannel::LiveFrame);
+        let frame = radio.read().frame;
+        txt(format!("frame {frame:04}"), 11., FOOTER_FG, FontWeight::NORMAL)
+    }
+}
+
+#[derive(PartialEq)]
+struct BarsRow;
+
+impl Component for BarsRow {
+    fn render(&self) -> impl IntoElement {
+        let radio = use_radio::<BenchState, BenchChannel>(BenchChannel::Bars);
+        let frame = radio.read().frame;
+        let mut bars = rect()
+            .content(Content::Flex)
+            .horizontal()
+            .width(Size::flex(1.))
+            .height(Size::px(46.))
+            .spacing(3.)
+            .cross_align(Alignment::End);
+        for i in 0..BARS {
+            let h = 8.0 + ((i as u64 * 17 + frame * 7) % 37) as f32;
+            bars = bars.child(
+                rect()
+                    .width(Size::flex(1.))
+                    .height(Size::px(h))
+                    .corner_radius(3.)
+                    .background(PALETTE[i % PALETTE.len()]),
+            );
+        }
+        bars
+    }
 }
 
 fn card(index: usize, data: &CardData) -> Element {
@@ -203,8 +303,8 @@ fn card(index: usize, data: &CardData) -> Element {
 }
 
 fn app() -> impl IntoElement {
-    let mut frame_state = use_state(|| 0u64);
-    let frame = frame_state();
+    let station = use_init_radio_station::<BenchState, BenchChannel>(BenchState::new);
+    let mut radio = use_radio::<BenchState, BenchChannel>(BenchChannel::Tick);
     let animate = env_enabled("BENCH_ANIM", true);
 
     use_hook(move || {
@@ -213,13 +313,20 @@ fn app() -> impl IntoElement {
                 let mut interval = Timer::interval(Duration::from_nanos(16_666_667));
                 loop {
                     interval.next().await;
-                    frame_state.set(frame_state() + 1);
+                    radio.write_with_channel_selection(|state| {
+                        state.advance();
+                        ChannelSelection::Select(BenchChannel::Tick)
+                    });
                 }
             });
         }
     });
 
-    let data = use_hook(cards);
+    let cards: [CardData; CARDS] = {
+        let state = station.peek();
+        std::array::from_fn(|i| state.cards[i])
+    };
+
     let callback = RenderCallback::new(|ctx| {
         log_render();
         ctx.set_color(BG);
@@ -239,27 +346,9 @@ fn app() -> impl IntoElement {
             .spacing(12.);
         for col in 0..5 {
             let index = row * 5 + col;
-            row_el = row_el.child(card(index, &data[index]));
+            row_el = row_el.child(card(index, &cards[index]));
         }
         grid = grid.child(row_el);
-    }
-
-    let mut bars = rect()
-        .content(Content::Flex)
-        .horizontal()
-        .width(Size::flex(1.))
-        .height(Size::px(46.))
-        .spacing(3.)
-        .cross_align(Alignment::End);
-    for i in 0..32usize {
-        let h = 8.0 + ((i as u64 * 17 + frame * 7) % 37) as f32;
-        bars = bars.child(
-            rect()
-                .width(Size::flex(1.))
-                .height(Size::px(h))
-                .corner_radius(3.)
-                .background(PALETTE[i % PALETTE.len()]),
-        );
     }
 
     let footer = rect()
@@ -284,14 +373,9 @@ fn app() -> impl IntoElement {
                 .width(Size::px(118.))
                 .spacing(2.)
                 .child(txt("LIVE SIGNAL", 9.5, MUTED, FontWeight::SEMI_BOLD))
-                .child(txt(
-                    format!("frame {frame:04}"),
-                    11.,
-                    (0xD7, 0xE3, 0xEF),
-                    FontWeight::NORMAL,
-                )),
+                .child(LiveFrame),
         )
-        .child(bars);
+        .child(BarsRow);
 
     rect()
         .expanded()
@@ -320,26 +404,7 @@ fn app() -> impl IntoElement {
                             FontWeight::NORMAL,
                         )),
                 )
-                .child(
-                    rect()
-                        .height(Size::px(30.))
-                        .padding((0., 12.))
-                        .corner_radius(9.)
-                        .background(PILL_BG)
-                        .border(
-                            Border::new()
-                                .alignment(BorderAlignment::Inner)
-                                .fill(PILL_BORDER)
-                                .width(1.),
-                        )
-                        .center()
-                        .child(txt(
-                            format!("FRAME {frame:04}"),
-                            12.,
-                            PILL_FG,
-                            FontWeight::SEMI_BOLD,
-                        )),
-                ),
+                .child(FramePill),
         )
         .child(grid)
         .child(footer)

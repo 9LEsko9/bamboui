@@ -16,11 +16,13 @@
 
 // BamboUI · deterministic deep-tree stress benchmark scene.
 //
-// Same scene as the egui, iced, GPUI and Rune deep_tree_bench examples:
+// Same scene as the egui, iced, Rune, GPUI and Freya deep_tree_bench examples:
 // 1080x760 window, seed 0x5EED1234, a 12-level recursive flex tree with
-// 255 internal containers and 32 animated leaves (383 tree elements); 4 leaf texts rotate per tick.
-// BENCH_ANIM=0 runs static; BENCH_ANIM=1 (default) rebuilds and reflows the
-// whole tree at 60 Hz via request_repaint() (no paint-only shortcut).
+// 255 internal containers and 32 animated leaves (383 tree elements); fixed
+// layout, 4 leaf texts rotate per tick, all 32 progress bars advance and the
+// frame pill changes. BENCH_ANIM=0 runs static; BENCH_ANIM=1 (default) ticks
+// at 60 Hz through retained bindings (per-group leaf signals); the manual
+// paint-only path is opt-in with BENCH_UPDATE_MODE=paint_only.
 
 #include <bamboo/bamboo.hpp>
 

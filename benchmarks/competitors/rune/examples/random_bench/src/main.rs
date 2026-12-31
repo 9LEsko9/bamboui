@@ -1,12 +1,12 @@
-//! Deterministic random dashboard benchmark scene for Rune (anomalyco/rune).
+//! Deterministic random dashboard benchmark scene for Rune (anomalyco/rune) — v6 optimized.
 //!
-//! Mirrors `BamboUI/examples/random_bench`, GPUI's
-//! `crates/gpui/examples/random_bench.rs`, `egui/examples/random_bench` and
-//! `iced/examples/random_bench`: same seed, 25 cards, palette, 32-bar live
-//! footer, window size, and `BENCH_ANIM` contract.
-//!
-//! `BENCH_ANIM=0` runs without a poll timer (event-driven); `BENCH_ANIM=1`
-//! (default) arms `poll` at 16.667 ms with `Tx::wake_after`.
+//! Mirrors `BamboUI/examples/random_bench`, GPUI's `random_bench`, egui's
+//! `random_bench` and iced's `random_bench`: same seed, 25 static cards,
+//! palette, 32-bar live footer, window size, and `BENCH_ANIM` contract.
+//! Live values (`LiveText` + `Live<f32>` h-fractions) update the footer without
+//! re-running `view()` (poll returns false after `Tx::live_only()`).
+//! `BENCH_ANIM=0` runs without a poll timer; `BENCH_ANIM=1` (default) arms
+//! `poll` at 16.667 ms with `Tx::wake_after`.
 
 #![forbid(unsafe_code)]
 
@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use rune::{App, AppSpec, Color, CpuFirst, Cx, El, TextStyle, Tx, col, el, row, text};
+use rune::{App, AppSpec, Color, CpuFirst, Cx, El, Live, LiveText, TextStyle, Tx, col, el, region, row, text};
 
 const CARDS: usize = 25;
 const BARS: usize = 32;
@@ -25,6 +25,7 @@ const PALETTE: [u32; 8] = [
 
 static START: OnceLock<Instant> = OnceLock::new();
 static PRINTED_FIRST_RENDER: AtomicBool = AtomicBool::new(false);
+static FPS: std::sync::Mutex<Option<(u64, Instant)>> = std::sync::Mutex::new(None);
 
 #[derive(Clone, Copy)]
 struct CardData {
@@ -76,7 +77,11 @@ struct State {
     colors: Colors,
     frame: u64,
     animate: bool,
+    log_fps: bool,
     next_tick: f64,
+    live_pill: LiveText,
+    live_frame: LiveText,
+    live_bars: [Live<f32>; BARS],
 }
 
 fn next_rand(state: &mut u32) -> u32 {
@@ -92,8 +97,16 @@ fn animate_enabled() -> bool {
         .unwrap_or(true)
 }
 
+fn bar_fraction(index: usize, frame: u64) -> f32 {
+    let height = 8.0 + ((index * 17 + frame as usize * 7) % 37) as f32;
+    height / 46.0
+}
+
 fn init() -> State {
     let animate = animate_enabled();
+    let log_fps = std::env::var("BENCH_FPS")
+        .map(|value| value != "0")
+        .unwrap_or(false);
     let mut seed: u32 = 0x5EED_1234;
     let cards = std::array::from_fn(|_| CardData {
         value: next_rand(&mut seed) % 1000,
@@ -102,13 +115,48 @@ fn init() -> State {
         code: next_rand(&mut seed) % 9000 + 1000,
     });
     let palette = std::array::from_fn(|i| Color::srgb(PALETTE[i]));
+    let live_bars = std::array::from_fn(|i| Live::new(bar_fraction(i, 0)));
     State {
         cards,
         palette,
         colors: Colors::new(),
         frame: 0,
         animate,
+        log_fps,
         next_tick: 0.0,
+        live_pill: LiveText::new("FRAME 0000"),
+        live_frame: LiveText::new("frame 0000"),
+        live_bars,
+    }
+}
+
+fn log_fps_tick(s: &State) {
+    if !s.log_fps {
+        return;
+    }
+    let Ok(mut guard) = FPS.lock() else {
+        return;
+    };
+    let state = guard.get_or_insert_with(|| (0, Instant::now()));
+    state.0 += 1;
+    let elapsed = state.1.elapsed();
+    if elapsed.as_millis() >= 1000 {
+        println!(
+            "BENCH_FPS {:.1}",
+            state.0 as f64 * 1000.0 / elapsed.as_millis() as f64
+        );
+        let _ = std::io::stdout().flush();
+        state.0 = 0;
+        state.1 = Instant::now();
+    }
+}
+
+fn publish_live(s: &mut State) {
+    let frame = s.frame;
+    s.live_pill.set(format!("FRAME {frame:04}"));
+    s.live_frame.set(format!("frame {frame:04}"));
+    for i in 0..BARS {
+        s.live_bars[i].set(bar_fraction(i, frame));
     }
 }
 
@@ -127,13 +175,16 @@ fn poll(s: &mut State, t: f64, tx: &mut Tx) -> bool {
         return false;
     }
     s.frame = s.frame.wrapping_add(1);
+    publish_live(s);
+    log_fps_tick(s);
     let mut next = s.next_tick + STEP;
     if next <= t {
         next = t + STEP;
     }
     s.next_tick = next;
     tx.wake_after(Duration::from_secs_f64((s.next_tick - t).max(0.0)));
-    true
+    tx.live_only();
+    false
 }
 
 fn text_style(size: f32, weight: f32) -> TextStyle {
@@ -181,6 +232,7 @@ fn make_card(index: usize, data: CardData, palette: &[Color; 8], c: Colors) -> E
         .child(progress);
 
     col()
+        .key(format!("rand-card-{index}"))
         .grow(1.0)
         .h(100.0)
         .padding(12.0)
@@ -201,89 +253,101 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
     }
 
     let c = s.colors;
-    let frame = s.frame;
 
-    let header = row()
-        .w_full()
-        .h(46.0)
-        .items_center()
-        .justify_between()
-        .child(
-            col()
-                .gap(2.0)
-                .child(
-                    text("Random UI Benchmark")
-                        .font(text_style(24.0, 700.0))
-                        .color(c.title),
-                )
-                .child(
-                    text("seed 0x5EED1234 · 25 cards · 32 bars")
-                        .font(text_style(11.0, 400.0))
-                        .color(c.subtitle),
-                ),
-        )
-        .child(
-            row()
-                .h(30.0)
-                .px(12.0)
-                .items_center()
-                .radius(9.0)
-                .fill(c.pill_bg)
-                .border(1.0, c.pill_border)
-                .child(
-                    text(format!("FRAME {frame:04}"))
-                        .font(text_style(12.0, 600.0))
-                        .color(c.pill_fg),
-                ),
-        );
+    let header = region("rand-header", || {
+        row()
+            .w_full()
+            .h(46.0)
+            .items_center()
+            .justify_between()
+            .child(
+                col()
+                    .gap(2.0)
+                    .child(
+                        text("Random UI Benchmark")
+                            .font(text_style(24.0, 700.0))
+                            .color(c.title),
+                    )
+                    .child(
+                        text("seed 0x5EED1234 · 25 cards · 32 bars")
+                            .font(text_style(11.0, 400.0))
+                            .color(c.subtitle),
+                    ),
+            )
+            .child(
+                row()
+                    .h(30.0)
+                    .px(12.0)
+                    .items_center()
+                    .radius(9.0)
+                    .fill(c.pill_bg)
+                    .border(1.0, c.pill_border)
+                    .child(
+                        text("FRAME 0000")
+                            .key("rand-pill-text")
+                            .font(text_style(12.0, 600.0))
+                            .color(c.pill_fg)
+                            .live_text(&s.live_pill),
+                    ),
+            )
+    });
 
-    let mut grid = col().w_full().gap(12.0);
-    for row_index in 0..5 {
-        let mut line = row().w_full().gap(12.0);
-        for col_index in 0..5 {
-            let index = row_index * 5 + col_index;
-            line = line.child(make_card(index, s.cards[index], &s.palette, c));
+    let grid = region("rand-grid", || {
+        let mut grid = col().w_full().gap(12.0);
+        for row_index in 0..5 {
+            let mut line = row().w_full().gap(12.0);
+            for col_index in 0..5 {
+                let index = row_index * 5 + col_index;
+                line = line.child(make_card(index, s.cards[index], &s.palette, c));
+            }
+            grid = grid.child(line);
         }
-        grid = grid.child(line);
-    }
+        grid
+    });
 
-    let left = col()
-        .w(118.0)
-        .gap(2.0)
-        .child(
-            text("LIVE SIGNAL")
-                .font(text_style(9.5, 600.0))
-                .color(c.muted),
-        )
-        .child(
-            text(format!("frame {frame:04}"))
-                .font(text_style(11.0, 400.0))
-                .color(c.footer_fg),
-        );
+    let footer = region("rand-footer", || {
+        let left = col()
+            .w(118.0)
+            .gap(2.0)
+            .child(
+                text("LIVE SIGNAL")
+                    .font(text_style(9.5, 600.0))
+                    .color(c.muted),
+            )
+            .child(
+                text("frame 0000")
+                    .key("rand-live-text")
+                    .font(text_style(11.0, 400.0))
+                    .color(c.footer_fg)
+                    .live_text(&s.live_frame),
+            );
 
-    let mut bars = row().grow(1.0).h(46.0).items_end().gap(3.0);
-    for i in 0..BARS {
-        let height = 8.0 + ((i * 17 + frame as usize * 7) % 37) as f32;
-        bars = bars.child(
-            el()
-                .grow(1.0)
-                .h(height)
-                .radius(3.0)
-                .fill(s.palette[i % s.palette.len()]),
-        );
-    }
+        let mut bars = row().grow(1.0).h(46.0).items_end().gap(3.0);
+        for i in 0..BARS {
+            bars = bars.child(
+                el()
+                    .key(format!("rand-bar-{i}"))
+                    .grow(1.0)
+                    .h(46.0)
+                    .origin(0.5, 1.0)
+                    .radius(3.0)
+                    .fill(s.palette[i % s.palette.len()])
+                    .live_h_frac(&s.live_bars[i]),
+            );
+        }
 
-    let footer = row()
-        .w_full()
-        .h(78.0)
-        .padding(14.0)
-        .items_center()
-        .gap(14.0)
-        .radius(14.0)
-        .fill(c.surface)
-        .border(1.0, c.border)
-        .child(left)
-        .child(bars);
+        row()
+            .w_full()
+            .h(78.0)
+            .padding(14.0)
+            .items_center()
+            .gap(14.0)
+            .radius(14.0)
+            .fill(c.surface)
+            .border(1.0, c.border)
+            .child(left)
+            .child(bars)
+    });
 
     col()
         .w_full()

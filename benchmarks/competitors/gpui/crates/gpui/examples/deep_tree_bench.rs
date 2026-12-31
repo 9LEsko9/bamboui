@@ -1,18 +1,23 @@
 #![cfg_attr(target_family = "wasm", no_main)]
 
-//! Deterministic deep-tree benchmark scene for GPUI.
+//! Deterministic deep-tree benchmark scene for GPUI (v6 optimized).
 //!
-//! Same scene as BamboUI, egui, iced and Rune deep_tree_bench examples:
+//! Same scene as BamboUI, egui, iced, Rune and Freya deep_tree_bench examples:
 //! 1080x760 window, seed 0x5EED1234, a 12-level recursive flex tree with
-//! 255 internal containers and 32 animated leaves (383 tree elements); 4 leaf texts rotate per tick.
-//! BENCH_ANIM=0 runs static; BENCH_ANIM=1 ticks the tree at 60 Hz.
+//! 255 internal containers and 32 animated leaves (383 tree elements); fixed
+//! gaps/weights. 4 leaf texts rotate per tick, all 32 progress bars advance and
+//! the frame pill changes. The root builds the static tree once; leaf texts,
+//! progress fills and the pill are child entities updated in place by the
+//! timer without calling cx.notify() on the root. BENCH_ANIM=0 runs static;
+//! BENCH_ANIM=1 ticks at 60 Hz.
 
 use std::io::Write as _;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, Bounds, Context, Div, FontWeight, QuitMode, Render, TaskExt as _, TitlebarOptions,
-    Window, WindowBounds, WindowOptions, div, prelude::*, px, relative, rgb, size,
+    AnyElement, App, Bounds, Context, Entity, FontWeight, QuitMode, Render, TaskExt as _,
+    TitlebarOptions, WeakEntity, Window, WindowBounds, WindowOptions, div, prelude::*, px,
+    relative, rgb, size,
 };
 use gpui_platform::application;
 
@@ -46,116 +51,111 @@ fn generate_leaves() -> [LeafData; LEAVES] {
     })
 }
 
-fn advance_leaves(leaves: &mut [LeafData; LEAVES], frame: u64) {
-    let active = (frame % 8) as usize;
-    for (i, leaf) in leaves.iter_mut().enumerate() {
-        if i % 8 == active {
-            leaf.value = (leaf.value + 1 + (i % 7) as u32) % 1000;
+struct FillBar {
+    index: usize,
+    base_progress: u32,
+    accent: usize,
+    progress: f32,
+}
+
+impl FillBar {
+    fn new(index: usize, base_progress: u32, accent: usize) -> Self {
+        Self {
+            index,
+            base_progress,
+            accent,
+            progress: (base_progress % 101) as f32,
         }
     }
 }
 
-fn build_leaf(index: usize, data: LeafData, frame: u64, parent_horizontal: bool, grow: f32) -> Div {
-    let value = data.value;
-    let progress = ((data.progress as u64 + frame * (1 + index % 5) as u64) % 101) as f32;
-    let accent = rgb(PALETTE[data.accent % PALETTE.len()]);
-
-    let mut leaf = div()
-        .flex()
-        .flex_col()
-        .gap(px(1.0))
-        .p(px(1.0))
-        .rounded(px(4.0))
-        .bg(rgb(0x111A24))
-        .border_1()
-        .border_color(accent)
-        .overflow_hidden()
-        .flex_grow(grow)
-        .child(
-            div()
-                .text_size(px(8.5))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xE8F1FA))
-                .whitespace_nowrap()
-                .child(format!("L{index:03} {value:03}")),
-        )
-        .child(
-            div()
-                .w_full()
-                .h(px(3.0))
-                .bg(rgb(0x1C2836))
-                .overflow_hidden()
-                .child(
-                    div()
-                        .h_full()
-                        .w(relative(progress / 100.0))
-                        .bg(accent),
-                ),
-        );
-    if parent_horizontal {
-        leaf = leaf.h_full();
-    } else {
-        leaf = leaf.w_full();
+impl Render for FillBar {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .h_full()
+            .w(relative(self.progress / 100.0))
+            .bg(rgb(PALETTE[self.accent % PALETTE.len()]))
     }
-    leaf
 }
 
-fn build_node(
-    depth: usize,
-    leaf_index: &mut usize,
-    frame: u64,
+struct Leaf {
+    index: usize,
+    value: u32,
+    accent: usize,
+    parent_horizontal: bool,
     grow: f32,
-    leaves: &[LeafData; LEAVES],
-) -> Div {
-    let parent_horizontal = depth > 0 && (depth - 1) % 2 == 0;
-    if depth == DEPTH {
-        let index = *leaf_index;
-        *leaf_index += 1;
-        return build_leaf(index, leaves[index], frame, parent_horizontal, grow);
-    }
+    bar: Entity<FillBar>,
+}
 
-    let gap = 2.0 + ((frame + depth as u64) % 3) as f32;
-    let horizontal = depth % 2 == 0;
-    let mut node = if horizontal {
-        div().flex().flex_row()
-    } else {
-        div().flex().flex_col()
-    };
-    node = node.p(px(1.0)).gap(px(gap));
-    if depth % 6 == 0 {
-        node = node.rounded(px(4.0)).border_1().border_color(rgb(0x1E2C3B));
-    }
-
-    if depth < SPLIT_LEVELS {
-        let w0 = (5 + (frame + depth as u64) % 2) as f32;
-        let w1 = (5 + (frame + depth as u64 + 1) % 2) as f32;
-        node = node
-            .child(build_node(depth + 1, leaf_index, frame, w0, leaves))
-            .child(build_node(depth + 1, leaf_index, frame, w1, leaves));
-    } else {
-        node = node.child(build_node(depth + 1, leaf_index, frame, 1.0, leaves));
-    }
-
-    if depth == 0 {
-        node.flex_grow(1.0).w_full()
-    } else {
-        let node = node.flex_grow(grow);
-        if parent_horizontal {
-            node.h_full()
+impl Render for Leaf {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let accent = rgb(PALETTE[self.accent % PALETTE.len()]);
+        let mut leaf = div()
+            .flex()
+            .flex_col()
+            .gap(px(1.0))
+            .p(px(1.0))
+            .rounded(px(4.0))
+            .bg(rgb(0x111A24))
+            .border_1()
+            .border_color(accent)
+            .overflow_hidden()
+            .flex_grow(self.grow)
+            .child(
+                div()
+                    .text_size(px(8.5))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(0xE8F1FA))
+                    .whitespace_nowrap()
+                    .child(format!("L{:03} {:03}", self.index, self.value)),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px(3.0))
+                    .bg(rgb(0x1C2836))
+                    .overflow_hidden()
+                    .child(self.bar.clone()),
+            );
+        if self.parent_horizontal {
+            leaf = leaf.h_full();
         } else {
-            node.w_full()
+            leaf = leaf.w_full();
         }
+        leaf
+    }
+}
+
+struct FramePill {
+    frame: u64,
+}
+
+impl Render for FramePill {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .items_center()
+            .h(px(26.0))
+            .px(px(10.0))
+            .rounded(px(8.0))
+            .bg(rgb(0x121B26))
+            .border_1()
+            .border_color(rgb(0x243446))
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(0x9FB3C8))
+                    .child(format!("FRAME {:04}", self.frame)),
+            )
     }
 }
 
 struct DeepTreeBench {
-    leaves: [LeafData; LEAVES],
-    frame: u64,
+    leaf_views: Vec<Entity<Leaf>>,
+    pill: Entity<FramePill>,
     started: Instant,
     printed_first_render: bool,
-    log_fps: bool,
-    fps_frames: u64,
-    fps_start: Instant,
 }
 
 impl DeepTreeBench {
@@ -164,32 +164,153 @@ impl DeepTreeBench {
         let log_fps = std::env::var("BENCH_FPS")
             .map(|v| v != "0")
             .unwrap_or(false);
+        let data = generate_leaves();
+        let bars: Vec<Entity<FillBar>> = data
+            .iter()
+            .enumerate()
+            .map(|(index, leaf)| {
+                let base = leaf.progress;
+                let accent = leaf.accent;
+                cx.new(|_| FillBar::new(index, base, accent))
+            })
+            .collect();
+        let leaf_views: Vec<Entity<Leaf>> = data
+            .iter()
+            .enumerate()
+            .map(|(index, leaf)| {
+                let parent_horizontal = DEPTH > 0 && (DEPTH - 1) % 2 == 0;
+                let bar = bars[index].clone();
+                cx.new(|_| Leaf {
+                    index,
+                    value: leaf.value,
+                    accent: leaf.accent,
+                    parent_horizontal,
+                    grow: 1.0,
+                    bar,
+                })
+            })
+            .collect();
+        let pill = cx.new(|_| FramePill { frame: 0 });
+
         if animate {
+            let leaf_weak: Vec<WeakEntity<Leaf>> =
+                leaf_views.iter().map(|e| e.downgrade()).collect();
+            let bar_weak: Vec<WeakEntity<FillBar>> = bars.iter().map(|e| e.downgrade()).collect();
+            let pill_weak = pill.downgrade();
             cx.spawn(async move |this, cx| {
+                let mut frame: u64 = 0;
+                let mut fps_frames: u64 = 0;
+                let mut fps_start = Instant::now();
                 loop {
                     cx.background_executor()
                         .timer(Duration::from_micros(16_667))
                         .await;
-                    let updated = this.update(cx, |view, cx| {
-                        view.frame = view.frame.wrapping_add(1);
-                        advance_leaves(&mut view.leaves, view.frame);
-                        cx.notify();
-                    });
-                    if updated.is_err() {
+                    if this.update(cx, |_, _| ()).is_err() {
                         break;
+                    }
+                    frame = frame.wrapping_add(1);
+                    let active = (frame % 8) as usize;
+                    for i in (active..LEAVES).step_by(8) {
+                        let delta = 1 + (i % 7) as u32;
+                        if leaf_weak[i]
+                            .update(cx, |leaf, cx| {
+                                leaf.value = (leaf.value + delta) % 1000;
+                                cx.notify();
+                            })
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    for weak in &bar_weak {
+                        if weak
+                            .update(cx, |bar, cx| {
+                                bar.progress = ((bar.base_progress as u64
+                                    + frame * (1 + (bar.index % 5)) as u64)
+                                    % 101) as f32;
+                                cx.notify();
+                            })
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    if pill_weak
+                        .update(cx, |pill, cx| {
+                            pill.frame = frame;
+                            cx.notify();
+                        })
+                        .is_err()
+                    {
+                        return;
+                    }
+                    if log_fps {
+                        fps_frames += 1;
+                        let elapsed = fps_start.elapsed();
+                        if elapsed.as_millis() >= 1000 {
+                            println!(
+                                "BENCH_FPS {:.1}",
+                                fps_frames as f64 * 1000.0 / elapsed.as_millis() as f64
+                            );
+                            let _ = std::io::stdout().flush();
+                            fps_frames = 0;
+                            fps_start = Instant::now();
+                        }
                     }
                 }
             })
             .detach();
         }
         Self {
-            leaves: generate_leaves(),
-            frame: 0,
+            leaf_views,
+            pill,
             started,
             printed_first_render: false,
-            log_fps,
-            fps_frames: 0,
-            fps_start: Instant::now(),
+        }
+    }
+
+    fn build_node(
+        &self,
+        depth: usize,
+        leaf_index: &mut usize,
+        grow: f32,
+        parent_horizontal: bool,
+    ) -> AnyElement {
+        if depth == DEPTH {
+            let index = *leaf_index;
+            *leaf_index += 1;
+            return self.leaf_views[index].clone().into_any_element();
+        }
+
+        let horizontal = depth % 2 == 0;
+        let gap = 2.0 + (depth % 3) as f32;
+        let mut node = if horizontal {
+            div().flex().flex_row()
+        } else {
+            div().flex().flex_col()
+        };
+        node = node.p(px(1.0)).gap(px(gap));
+        if depth % 6 == 0 {
+            node = node.rounded(px(4.0)).border_1().border_color(rgb(0x1E2C3B));
+        }
+        if depth < SPLIT_LEVELS {
+            let w0 = (5 + depth % 2) as f32;
+            let w1 = (5 + (depth + 1) % 2) as f32;
+            node = node
+                .child(self.build_node(depth + 1, leaf_index, w0, horizontal))
+                .child(self.build_node(depth + 1, leaf_index, w1, horizontal));
+        } else {
+            node = node.child(self.build_node(depth + 1, leaf_index, 1.0, horizontal));
+        }
+        if depth == 0 {
+            node.flex_grow(1.0).w_full().into_any_element()
+        } else {
+            let node = node.flex_grow(grow);
+            if parent_horizontal {
+                node.h_full().into_any_element()
+            } else {
+                node.w_full().into_any_element()
+            }
         }
     }
 }
@@ -201,21 +322,7 @@ impl Render for DeepTreeBench {
             println!("FIRST_RENDER_US {}", self.started.elapsed().as_micros());
             let _ = std::io::stdout().flush();
         }
-        if self.log_fps {
-            self.fps_frames += 1;
-            let elapsed = self.fps_start.elapsed();
-            if elapsed.as_millis() >= 1000 {
-                println!(
-                    "BENCH_FPS {:.1}",
-                    self.fps_frames as f64 * 1000.0 / elapsed.as_millis() as f64
-                );
-                let _ = std::io::stdout().flush();
-                self.fps_frames = 0;
-                self.fps_start = Instant::now();
-            }
-        }
 
-        let frame = self.frame;
         let header = div()
             .flex()
             .items_center()
@@ -241,27 +348,10 @@ impl Render for DeepTreeBench {
                             .child("seed 0x5EED1234 · depth 12 · 383 nodes · 32 leaves"),
                     ),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .h(px(26.0))
-                    .px(px(10.0))
-                    .rounded(px(8.0))
-                    .bg(rgb(0x121B26))
-                    .border_1()
-                    .border_color(rgb(0x243446))
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(0x9FB3C8))
-                            .child(format!("FRAME {frame:04}")),
-                    ),
-            );
+            .child(self.pill.clone());
 
         let mut leaf_index = 0usize;
-        let tree = build_node(0, &mut leaf_index, frame, 1.0, &self.leaves);
+        let tree = self.build_node(0, &mut leaf_index, 1.0, false);
 
         div()
             .flex()

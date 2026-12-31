@@ -1,10 +1,14 @@
-//! Deterministic deep-tree benchmark scene for egui/eframe.
+//! Deterministic deep-tree benchmark scene for egui/eframe — v6 optimized.
 //!
-//! Same scene as BamboUI, iced, GPUI and Rune deep_tree_bench examples:
+//! Same scene as BamboUI, iced, Rune, GPUI and Freya deep_tree_bench examples:
 //! 1080x760 window, seed 0x5EED1234, a 12-level recursive flex tree with
-//! 255 internal containers and 32 animated leaves (383 tree elements); 4 leaf texts rotate per tick.
-//! Uses real nested egui layout widgets (Frame, Ui layout, Label, ProgressBar),
-//! not a flat painter scene. BENCH_ANIM=0 runs static; BENCH_ANIM=1 ticks 60 Hz.
+//! 255 internal containers and 32 animated leaves (383 tree elements), fixed
+//! gaps/weights. 4 leaf texts rotate per tick, all 32 progress bars advance and
+//! the frame pill changes. Uses real nested egui layout widgets (Frame, Ui
+//! layout, Label, ProgressBar), not a flat painter scene. Text galleys are
+//! cached explicitly: static header texts once, leaf label galleys only for
+//! the 4 active leaves per tick, and the pill galley per frame.
+//! BENCH_ANIM=0 runs static; BENCH_ANIM=1 ticks 60 Hz.
 
 use std::io::Write as _;
 use std::sync::Arc;
@@ -12,8 +16,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
-    self, Align, Color32, CornerRadius, Frame, Label, Layout, Margin, ProgressBar, RichText,
-    Stroke, Ui, UiBuilder, Vec2, vec2,
+    self, Align, Color32, CornerRadius, FontId, Frame, Galley, Label, Layout, Margin,
+    ProgressBar, Stroke, Ui, UiBuilder, WidgetText, vec2,
 };
 
 const DEPTH: usize = 12;
@@ -32,7 +36,6 @@ const SURFACE: Color32 = color(0x111A24);
 const SURFACE_ALT: Color32 = color(0x1C2836);
 const BORDER: Color32 = color(0x1E2C3B);
 const FG: Color32 = color(0xE8F1FA);
-const MUTED: Color32 = color(0x8FA3B8);
 const TITLE: Color32 = color(0xF1F5F9);
 const SUBTITLE: Color32 = color(0x7C8CA0);
 const PILL_BG: Color32 = color(0x121B26);
@@ -71,6 +74,11 @@ fn advance_leaves(leaves: &mut [LeafData; LEAVES], frame: u64) {
     }
 }
 
+fn layout_text(ctx: &egui::Context, text: &str, size: f32, color: Color32) -> Arc<Galley> {
+    let owned = text.to_owned();
+    ctx.fonts_mut(|fonts| fonts.layout_no_wrap(owned, FontId::proportional(size), color))
+}
+
 struct DeepTreeBench {
     leaves: [LeafData; LEAVES],
     ticks: Arc<AtomicU64>,
@@ -84,6 +92,12 @@ struct DeepTreeBench {
     last_frame: u64,
     printed_first_render: bool,
     printed_backend: bool,
+    galleys_ready: bool,
+    title_galley: Option<Arc<Galley>>,
+    subtitle_galley: Option<Arc<Galley>>,
+    pill_galley: Option<Arc<Galley>>,
+    pill_frame: Option<u64>,
+    leaf_galleys: Vec<Option<Arc<Galley>>>,
 }
 
 impl DeepTreeBench {
@@ -107,6 +121,12 @@ impl DeepTreeBench {
             last_frame: 0,
             printed_first_render: false,
             printed_backend: false,
+            galleys_ready: false,
+            title_galley: None,
+            subtitle_galley: None,
+            pill_galley: None,
+            pill_frame: None,
+            leaf_galleys: vec![None; LEAVES],
         }
     }
 
@@ -146,11 +166,49 @@ impl DeepTreeBench {
         }
     }
 
+    fn ensure_galleys(
+        &mut self,
+        ctx: &egui::Context,
+        frame_idx: u64,
+        dirty: &[bool; LEAVES],
+    ) {
+        if !self.galleys_ready {
+            self.title_galley =
+                Some(layout_text(ctx, "Deep Tree Benchmark", 20.0, TITLE));
+            self.subtitle_galley = Some(layout_text(
+                ctx,
+                "seed 0x5EED1234 · depth 12 · 383 nodes · 32 leaves",
+                10.0,
+                SUBTITLE,
+            ));
+        }
+        if !self.galleys_ready || self.pill_frame != Some(frame_idx) {
+            self.pill_galley = Some(layout_text(
+                ctx,
+                &format!("FRAME {frame_idx:04}"),
+                11.0,
+                PILL_FG,
+            ));
+            self.pill_frame = Some(frame_idx);
+        }
+        for i in 0..LEAVES {
+            if !self.galleys_ready || dirty[i] {
+                let text = format!("L{i:03} {:03}", self.leaves[i].value);
+                self.leaf_galleys[i] = Some(layout_text(ctx, &text, 8.5, FG));
+            }
+        }
+        self.galleys_ready = true;
+    }
+
     fn make_leaf(&self, ui: &mut Ui, index: usize, frame: u64) {
         let data = self.leaves[index];
-        let value = data.value;
-        let progress = ((data.progress as u64 + frame * (1 + index % 5) as u64) % 101) as f32;
+        let progress =
+            ((data.progress as u64 + frame * (1 + index % 5) as u64) % 101) as f32;
         let accent = color(PALETTE[data.accent % PALETTE.len()]);
+        let galley = self.leaf_galleys[index]
+            .as_ref()
+            .expect("leaf galley cached")
+            .clone();
 
         Frame::new()
             .fill(SURFACE)
@@ -161,15 +219,7 @@ impl DeepTreeBench {
                 ui.set_min_size(ui.available_size());
                 ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
                 ui.visuals_mut().extreme_bg_color = SURFACE_ALT;
-                ui.add(
-                    Label::new(
-                        RichText::new(format!("L{index:03} {value:03}"))
-                            .size(8.5)
-                            .color(FG)
-                            .strong(),
-                    )
-                    .truncate(),
-                );
+                ui.add(Label::new(WidgetText::Galley(galley)));
                 let bar_w = ui.available_width().max(1.0);
                 ui.add(
                     ProgressBar::new(progress / 100.0)
@@ -196,7 +246,7 @@ impl DeepTreeBench {
             return;
         }
 
-        let gap = 2.0 + ((frame + depth as u64) % 3) as f32;
+        let gap = 2.0 + (depth % 3) as f32;
         let horizontal = depth % 2 == 0;
         let mut frame_style = Frame::new().inner_margin(Margin::same(1));
         if depth % 6 == 0 {
@@ -211,8 +261,8 @@ impl DeepTreeBench {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
 
             if depth < SPLIT_LEVELS {
-                let w0 = (5 + (frame + depth as u64) % 2) as f32;
-                let w1 = (5 + (frame + depth as u64 + 1) % 2) as f32;
+                let w0 = (5 + depth % 2) as f32;
+                let w1 = (5 + (depth + 1) % 2) as f32;
                 let total = w0 + w1;
                 if horizontal {
                     let usable = (avail.x - gap).max(0.0);
@@ -308,42 +358,24 @@ impl DeepTreeBench {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
-                    ui.add(
-                        Label::new(
-                            RichText::new("Deep Tree Benchmark")
-                                .size(20.0)
-                                .color(TITLE)
-                                .strong(),
-                        )
-                        .truncate(),
-                    );
-                    ui.add(
-                        Label::new(
-                            RichText::new(
-                                "seed 0x5EED1234 · depth 12 · 383 nodes · 32 leaves",
-                            )
-                            .size(10.0)
-                            .color(SUBTITLE),
-                        )
-                        .truncate(),
-                    );
+                    let title = self.title_galley.as_ref().expect("title galley").clone();
+                    let subtitle = self
+                        .subtitle_galley
+                        .as_ref()
+                        .expect("subtitle galley")
+                        .clone();
+                    ui.add(Label::new(WidgetText::Galley(title)));
+                    ui.add(Label::new(WidgetText::Galley(subtitle)));
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let pill = self.pill_galley.as_ref().expect("pill galley").clone();
                     Frame::new()
                         .fill(PILL_BG)
                         .stroke(Stroke::new(1.0, PILL_BORDER))
                         .corner_radius(CornerRadius::same(8))
                         .inner_margin(Margin::symmetric(10, 4))
                         .show(ui, |ui| {
-                            ui.add(
-                                Label::new(
-                                    RichText::new(format!("FRAME {frame:04}"))
-                                        .size(11.0)
-                                        .color(PILL_FG)
-                                        .strong(),
-                                )
-                                .truncate(),
-                            );
+                            ui.add(Label::new(WidgetText::Galley(pill)));
                         });
                 });
             },
@@ -379,10 +411,17 @@ impl eframe::App for DeepTreeBench {
         self.start_timer(ui.ctx().clone());
         self.log_fps_if_needed();
         let frame_idx = self.ticks.load(Ordering::Relaxed);
+        let mut dirty = [false; LEAVES];
         while self.last_frame < frame_idx {
             self.last_frame += 1;
             advance_leaves(&mut self.leaves, self.last_frame);
+            let active = (self.last_frame % 8) as usize;
+            for i in (active..LEAVES).step_by(8) {
+                dirty[i] = true;
+            }
         }
+        let ctx = ui.ctx().clone();
+        self.ensure_galleys(&ctx, frame_idx, &dirty);
         self.draw_scene(ui, frame_idx);
     }
 

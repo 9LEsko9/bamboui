@@ -1,15 +1,21 @@
-//! Deterministic deep-tree benchmark scene for iced.
+//! Deterministic deep-tree benchmark scene for iced — v6 optimized.
 //!
-//! Same scene as BamboUI, egui, GPUI and Rune deep_tree_bench examples:
+//! Same scene as BamboUI, egui, Rune, GPUI and Freya deep_tree_bench examples:
 //! 1080x760 window, seed 0x5EED1234, a 12-level recursive flex tree with
-//! 255 internal containers and 32 animated leaves (383 tree elements); 4 leaf texts rotate per tick.
-//! Uses a real recursive widget tree (Container/Row/Column/Text/ProgressBar),
-//! not a canvas. BENCH_ANIM=0 runs static; BENCH_ANIM=1 ticks 60 Hz.
+//! 255 internal containers and 32 animated leaves (383 tree elements), fixed
+//! gaps/weights. 4 leaf texts rotate per tick, all 32 progress bars advance and
+//! the frame pill changes. Uses a real recursive widget tree
+//! (Container/Row/Column/Text/ProgressBar), not a canvas. Keeps iced's Elm
+//! model (view runs each frame), but removes per-tick gap/weight animation,
+//! caches formatted leaf/pill strings, only rewrites the 4 active labels, and
+//! avoids per-node Vec allocations. Tick comes from `window::frames()`.
+//! BENCH_ANIM=0 runs static; BENCH_ANIM=1 ticks at display frame rate.
 
+use std::fmt::Write as _;
 use std::io::Write as _;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use iced::backend::{Api, Backend};
 use iced::border::{Border, Radius};
@@ -17,7 +23,7 @@ use iced::font::Weight;
 use iced::widget::{column, container, progress_bar, row, text, Space};
 use iced::{
     Alignment, Background, Color, Element, Fill, Font, Length, Pixels, Size, Subscription, Task,
-    Theme, Widget,
+    Theme, Widget, window,
 };
 
 const DEPTH: usize = 12;
@@ -74,15 +80,6 @@ fn generate_leaves() -> [LeafData; LEAVES] {
     })
 }
 
-fn advance_leaves(leaves: &mut [LeafData; LEAVES], frame: u64) {
-    let active = (frame % 8) as usize;
-    for (i, leaf) in leaves.iter_mut().enumerate() {
-        if i % 8 == active {
-            leaf.value = (leaf.value + 1 + (i % 7) as u32) % 1000;
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy)]
 enum Message {
     Tick,
@@ -90,9 +87,10 @@ enum Message {
 
 struct Bench {
     leaves: [LeafData; LEAVES],
+    labels: [String; LEAVES],
+    pill_text: String,
     frame: u64,
     animate: bool,
-    static_layout: bool,
     started: Instant,
     log_fps: bool,
     fps: Mutex<(u64, Instant)>,
@@ -106,29 +104,36 @@ impl Bench {
         let log_fps = std::env::var("BENCH_FPS")
             .map(|value| value != "0")
             .unwrap_or(false);
-        let paint_only = std::env::var("BENCH_PAINT_ONLY")
-            .map(|value| value != "0")
-            .unwrap_or(false);
-        let static_env = std::env::var("BENCH_STATIC_LAYOUT")
-            .map(|value| value != "0")
-            .unwrap_or(false);
+        let leaves = generate_leaves();
+        let labels = std::array::from_fn(|i| format!("L{i:03} {:03}", leaves[i].value));
         Self {
-            leaves: generate_leaves(),
+            leaves,
+            labels,
+            pill_text: String::from("FRAME 0000"),
             frame: 0,
             animate,
-            static_layout: paint_only || static_env,
             started,
             log_fps,
             fps: Mutex::new((0, Instant::now())),
         }
     }
 
+    fn tick(&mut self) {
+        self.frame = self.frame.wrapping_add(1);
+        let active = (self.frame % 8) as usize;
+        for i in (active..LEAVES).step_by(8) {
+            self.leaves[i].value =
+                (self.leaves[i].value + 1 + (i % 7) as u32) % 1000;
+            let _ = write!(self.labels[i], "L{i:03} {:03}", self.leaves[i].value);
+        }
+        let _ = write!(self.pill_text, "FRAME {:04}", self.frame);
+    }
+
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Tick => {
                 if self.animate {
-                    self.frame = self.frame.wrapping_add(1);
-                    advance_leaves(&mut self.leaves, self.frame);
+                    self.tick();
                 }
             }
         }
@@ -137,15 +142,19 @@ impl Bench {
 
     fn subscription(&self) -> Subscription<Message> {
         if self.animate {
-            iced::time::every(Duration::from_micros(16_667)).map(|_| Message::Tick)
+            window::frames().map(|_| Message::Tick)
         } else {
             Subscription::none()
         }
     }
 
-    fn leaf(&self, index: usize, width: Length, height: Length) -> Element<'static, Message> {
+    fn leaf<'a>(
+        &'a self,
+        index: usize,
+        width: Length,
+        height: Length,
+    ) -> Element<'a, Message> {
         let data = self.leaves[index];
-        let value = data.value;
         let progress =
             ((data.progress as u64 + self.frame * (1 + index % 5) as u64) % 101) as f32;
         let accent = color(PALETTE[data.accent % PALETTE.len()]);
@@ -160,7 +169,7 @@ impl Bench {
             });
 
         let content = column![
-            text(format!("L{index:03} {value:03}"))
+            text(self.labels[index].as_str())
                 .size(Pixels(8.5))
                 .font(font(Weight::Bold))
                 .color(FG),
@@ -186,12 +195,12 @@ impl Bench {
             .boxed()
     }
 
-    fn build_node(
-        &self,
+    fn build_node<'a>(
+        &'a self,
         depth: usize,
         leaf_index: &mut usize,
         grow_portion: u16,
-    ) -> Element<'static, Message> {
+    ) -> Element<'a, Message> {
         let (width, height) = if depth == 0 {
             (Length::Fill, Length::Fill)
         } else if (depth - 1) % 2 == 0 {
@@ -206,70 +215,114 @@ impl Bench {
             return self.leaf(index, width, height);
         }
 
-        let layout_frame = if self.static_layout { 0 } else { self.frame };
-        let gap = 2.0 + ((layout_frame + depth as u64) % 3) as f32;
+        let gap = 2.0 + (depth % 3) as f32;
         let horizontal = depth % 2 == 0;
         let styled = depth % 6 == 0;
 
-        let mut kids: Vec<Element<'static, Message>> = Vec::new();
         if depth < SPLIT_LEVELS {
-            let w0 = (5 + (layout_frame + depth as u64) % 2) as u16;
-            let w1 = (5 + (layout_frame + depth as u64 + 1) % 2) as u16;
-            kids.push(self.build_node(depth + 1, leaf_index, w0));
-            kids.push(self.build_node(depth + 1, leaf_index, w1));
-        } else {
-            kids.push(self.build_node(depth + 1, leaf_index, 1));
-        }
+            let w0 = (5 + depth % 2) as u16;
+            let w1 = (5 + (depth + 1) % 2) as u16;
+            let child0 = self.build_node(depth + 1, leaf_index, w0);
+            let child1 = self.build_node(depth + 1, leaf_index, w1);
 
-        if styled {
-            let inner: Element<'static, Message> = if horizontal {
-                row(kids)
+            if styled {
+                let inner: Element<'a, Message> = if horizontal {
+                    row([child0, child1])
+                        .spacing(gap)
+                        .width(Fill)
+                        .height(Fill)
+                        .align_y(Alignment::Center)
+                        .boxed()
+                } else {
+                    column([child0, child1])
+                        .spacing(gap)
+                        .width(Fill)
+                        .height(Fill)
+                        .align_x(Alignment::Center)
+                        .boxed()
+                };
+                container(inner)
+                    .padding(1.0)
+                    .width(width)
+                    .height(height)
+                    .style(|_| container::Style {
+                        border: Border {
+                            color: BORDER,
+                            width: 1.0,
+                            radius: Radius::from(4.0),
+                        },
+                        ..Default::default()
+                    })
+                    .boxed()
+            } else if horizontal {
+                row([child0, child1])
                     .spacing(gap)
-                    .width(Fill)
-                    .height(Fill)
+                    .padding(1.0)
+                    .width(width)
+                    .height(height)
                     .align_y(Alignment::Center)
                     .boxed()
             } else {
-                column(kids)
+                column([child0, child1])
                     .spacing(gap)
-                    .width(Fill)
-                    .height(Fill)
+                    .padding(1.0)
+                    .width(width)
+                    .height(height)
                     .align_x(Alignment::Center)
                     .boxed()
-            };
-            container(inner)
-                .padding(1.0)
-                .width(width)
-                .height(height)
-                .style(move |_| container::Style {
-                    border: Border {
-                        color: BORDER,
-                        width: 1.0,
-                        radius: Radius::from(4.0),
-                    },
-                    ..Default::default()
-                })
-                .boxed()
-        } else if horizontal {
-            row(kids)
-                .spacing(gap)
-                .padding(1.0)
-                .width(width)
-                .height(height)
-                .align_y(Alignment::Center)
-                .boxed()
+            }
         } else {
-            column(kids)
-                .spacing(gap)
-                .padding(1.0)
-                .width(width)
-                .height(height)
-                .align_x(Alignment::Center)
-                .boxed()
+            let child = self.build_node(depth + 1, leaf_index, 1);
+            if styled {
+                let inner: Element<'a, Message> = if horizontal {
+                    row([child])
+                        .spacing(gap)
+                        .width(Fill)
+                        .height(Fill)
+                        .align_y(Alignment::Center)
+                        .boxed()
+                } else {
+                    column([child])
+                        .spacing(gap)
+                        .width(Fill)
+                        .height(Fill)
+                        .align_x(Alignment::Center)
+                        .boxed()
+                };
+                container(inner)
+                    .padding(1.0)
+                    .width(width)
+                    .height(height)
+                    .style(|_| container::Style {
+                        border: Border {
+                            color: BORDER,
+                            width: 1.0,
+                            radius: Radius::from(4.0),
+                        },
+                        ..Default::default()
+                    })
+                    .boxed()
+            } else if horizontal {
+                row([child])
+                    .spacing(gap)
+                    .padding(1.0)
+                    .width(width)
+                    .height(height)
+                    .align_y(Alignment::Center)
+                    .boxed()
+            } else {
+                column([child])
+                    .spacing(gap)
+                    .padding(1.0)
+                    .width(width)
+                    .height(height)
+                    .align_x(Alignment::Center)
+                    .boxed()
+            }
         }
     }
 
-    fn view(&self) -> Element<'static, Message> {
+    fn view(&self) -> Element<'_, Message> {
         if !PRINTED_FIRST_RENDER.swap(true, Ordering::Relaxed) {
             println!("FIRST_RENDER_US {}", self.started.elapsed().as_micros());
             let _ = std::io::stdout().flush();
@@ -302,7 +355,7 @@ impl Bench {
         .spacing(1.0);
 
         let pill = container(
-            text(format!("FRAME {:04}", self.frame))
+            text(self.pill_text.as_str())
                 .size(Pixels(11.0))
                 .font(font(Weight::Semibold))
                 .color(PILL_FG),

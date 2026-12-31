@@ -7,8 +7,11 @@
 //!
 //! Same scene as the BamboUI, egui, iced, GPUI and Rune deep_tree_bench apps:
 //! 1080x760 window, seed 0x5EED1234, a 12-level recursive tree (255 internal
-//! containers and 32 animated leaves, 383 elements total). BENCH_ANIM=0 runs
-//! static; BENCH_ANIM=1 (default) ticks at 60 Hz. Prints FIRST_RENDER_US once.
+//! containers and 32 animated leaves, 383 elements total), fixed gaps/weights.
+//! BENCH_ANIM=0 runs static; BENCH_ANIM=1 (default) ticks at 60 Hz. The root is
+//! static and never subscribes to the tick: leaf text, progress fills and the
+//! frame pill are Freya Radio components subscribed to fine-grained channels
+//! (active leaf group, bars, pill). Prints FIRST_RENDER_US once.
 
 use std::{
     env,
@@ -20,7 +23,7 @@ use std::{
 };
 
 use async_io::Timer;
-use freya::prelude::*;
+use freya::{prelude::*, radio::*};
 use futures_lite::stream::StreamExt;
 
 const DEPTH: usize = 12;
@@ -59,6 +62,55 @@ struct LeafData {
     accent: usize,
 }
 
+struct BenchState {
+    leaves: [LeafData; LEAVES],
+    frame: u64,
+}
+
+impl BenchState {
+    fn new() -> Self {
+        let mut seed = 0x5EED_1234u32;
+        let leaves = std::array::from_fn(|_| LeafData {
+            value: next_rand(&mut seed) % 1000,
+            progress: next_rand(&mut seed) % 101,
+            accent: (next_rand(&mut seed) % 8) as usize,
+        });
+        Self { leaves, frame: 0 }
+    }
+
+    fn advance(&mut self) {
+        self.frame = self.frame.wrapping_add(1);
+        let active = (self.frame % 8) as usize;
+        for (i, leaf) in self.leaves.iter_mut().enumerate() {
+            if i % 8 == active {
+                leaf.value = (leaf.value + 1 + (i % 7) as u32) % 1000;
+            }
+        }
+    }
+}
+
+#[derive(PartialEq, Eq, Clone, Debug, Copy, Hash, PartialOrd, Ord)]
+enum BenchChannel {
+    Tick,
+    LeafGroup(usize),
+    Bars,
+    Pill,
+}
+
+impl RadioChannel<BenchState> for BenchChannel {
+    fn derive_channel(self, state: &BenchState) -> Vec<Self> {
+        match self {
+            BenchChannel::Tick => vec![
+                BenchChannel::Tick,
+                BenchChannel::Bars,
+                BenchChannel::Pill,
+                BenchChannel::LeafGroup((state.frame % 8) as usize),
+            ],
+            other => vec![other],
+        }
+    }
+}
+
 fn env_enabled(name: &str, default: bool) -> bool {
     match env::var(name) {
         Ok(v) => v != "0",
@@ -71,34 +123,6 @@ fn next_rand(state: &mut u32) -> u32 {
     *state ^= *state >> 17;
     *state ^= *state << 5;
     *state
-}
-
-fn leaves() -> &'static [LeafData; LEAVES] {
-    static LEAF_DATA: OnceLock<[LeafData; LEAVES]> = OnceLock::new();
-    LEAF_DATA.get_or_init(|| {
-        let mut seed = 0x5EED_1234u32;
-        std::array::from_fn(|_| LeafData {
-            value: next_rand(&mut seed) % 1000,
-            progress: next_rand(&mut seed) % 101,
-            accent: (next_rand(&mut seed) % 8) as usize,
-        })
-    })
-}
-
-fn leaf_value(index: usize, base: u32, frame: u64) -> u32 {
-    let group = (index % 8) as u64;
-    let updates = if group == 0 {
-        frame / 8
-    } else if frame >= group {
-        (frame - group) / 8 + 1
-    } else {
-        0
-    };
-    (base + (updates as u32 % 1000) * (1 + (index % 7) as u32)) % 1000
-}
-
-fn leaf_progress(index: usize, base: u32, frame: u64) -> u32 {
-    ((base as u64 + frame * (1 + index as u64 % 5)) % 101) as u32
 }
 
 fn log_render() {
@@ -147,11 +171,76 @@ fn apply_size(el: Rect, weight: f32, parent_horizontal: bool) -> Rect {
     }
 }
 
-fn make_leaf(index: usize, frame: u64) -> Rect {
-    let base = leaves()[index];
-    let accent = PALETTE[base.accent % PALETTE.len()];
-    let value = leaf_value(index, base.value, frame);
-    let progress = leaf_progress(index, base.progress, frame);
+#[derive(PartialEq)]
+struct LeafText {
+    index: usize,
+}
+
+impl Component for LeafText {
+    fn render(&self) -> impl IntoElement {
+        let radio = use_radio::<BenchState, BenchChannel>(BenchChannel::LeafGroup(
+            self.index % 8,
+        ));
+        let text = {
+            let state = radio.read();
+            format!("L{:03} {:03}", self.index, state.leaves[self.index].value)
+        };
+        txt(text, 8.5, FG, FontWeight::BOLD).max_lines(1)
+    }
+}
+
+#[derive(PartialEq)]
+struct LeafBar {
+    index: usize,
+}
+
+impl Component for LeafBar {
+    fn render(&self) -> impl IntoElement {
+        let radio = use_radio::<BenchState, BenchChannel>(BenchChannel::Bars);
+        let (progress, accent) = {
+            let state = radio.read();
+            let leaf = state.leaves[self.index];
+            let progress = ((leaf.progress as u64
+                + state.frame * (1 + self.index % 5) as u64)
+                % 101) as f32;
+            (progress, PALETTE[leaf.accent % PALETTE.len()])
+        };
+        rect()
+            .width(Size::percent(progress))
+            .height(Size::fill())
+            .background(accent)
+    }
+}
+
+#[derive(PartialEq)]
+struct FramePill;
+
+impl Component for FramePill {
+    fn render(&self) -> impl IntoElement {
+        let radio = use_radio::<BenchState, BenchChannel>(BenchChannel::Pill);
+        let frame = radio.read().frame;
+        rect()
+            .height(Size::px(26.))
+            .padding((0., 10.))
+            .corner_radius(8.)
+            .background(PILL_BG)
+            .border(
+                Border::new()
+                    .alignment(BorderAlignment::Inner)
+                    .fill(PILL_BORDER)
+                    .width(1.),
+            )
+            .center()
+            .child(txt(
+                format!("FRAME {frame:04}"),
+                11.,
+                PILL_FG,
+                FontWeight::SEMI_BOLD,
+            ))
+    }
+}
+
+fn make_leaf(index: usize, accent: (u8, u8, u8)) -> Rect {
     rect()
         .direction(Direction::Vertical)
         .spacing(1.)
@@ -164,41 +253,29 @@ fn make_leaf(index: usize, frame: u64) -> Rect {
                 .fill(accent)
                 .width(1.),
         )
-        .child(
-            txt(
-                format!("L{index:03} {value:03}"),
-                8.5,
-                FG,
-                FontWeight::BOLD,
-            )
-            .max_lines(1),
-        )
+        .child(LeafText { index })
         .child(
             rect()
                 .content(Content::Flex)
                 .width(Size::fill())
                 .height(Size::px(3.))
                 .background(SURFACE_ALT)
-                .child(
-                    rect()
-                        .width(Size::percent(progress as f32))
-                        .height(Size::fill())
-                        .background(accent),
-                ),
+                .child(LeafBar { index }),
         )
 }
 
 fn make_node(
     depth: usize,
     leaf_index: &mut usize,
-    frame: u64,
+    accents: &[usize; LEAVES],
     weight: f32,
     parent_horizontal: bool,
 ) -> Element {
     if depth == DEPTH {
         let index = *leaf_index;
         *leaf_index += 1;
-        return apply_size(make_leaf(index, frame), weight, parent_horizontal).into();
+        let accent = PALETTE[accents[index] % PALETTE.len()];
+        return apply_size(make_leaf(index, accent), weight, parent_horizontal).into();
     }
 
     let horizontal = depth % 2 == 0;
@@ -224,11 +301,11 @@ fn make_node(
     if depth < SPLIT_LEVELS {
         let w0 = 5.0 + ((depth % 2) as f32);
         let w1 = 5.0 + (((depth + 1) % 2) as f32);
-        let child0 = make_node(depth + 1, leaf_index, frame, w0, horizontal);
-        let child1 = make_node(depth + 1, leaf_index, frame, w1, horizontal);
+        let child0 = make_node(depth + 1, leaf_index, accents, w0, horizontal);
+        let child1 = make_node(depth + 1, leaf_index, accents, w1, horizontal);
         container = container.child(child0).child(child1);
     } else {
-        let child = make_node(depth + 1, leaf_index, frame, 1.0, horizontal);
+        let child = make_node(depth + 1, leaf_index, accents, 1.0, horizontal);
         container = container.child(child);
     }
 
@@ -236,8 +313,8 @@ fn make_node(
 }
 
 fn app() -> impl IntoElement {
-    let mut frame_state = use_state(|| 0u64);
-    let frame = frame_state();
+    let station = use_init_radio_station::<BenchState, BenchChannel>(BenchState::new);
+    let mut radio = use_radio::<BenchState, BenchChannel>(BenchChannel::Tick);
     let animate = env_enabled("BENCH_ANIM", true);
 
     use_hook(move || {
@@ -246,11 +323,19 @@ fn app() -> impl IntoElement {
                 let mut interval = Timer::interval(Duration::from_nanos(16_666_667));
                 loop {
                     interval.next().await;
-                    frame_state.set(frame_state() + 1);
+                    radio.write_with_channel_selection(|state| {
+                        state.advance();
+                        ChannelSelection::Select(BenchChannel::Tick)
+                    });
                 }
             });
         }
     });
+
+    let accents: [usize; LEAVES] = {
+        let state = station.peek();
+        std::array::from_fn(|i| state.leaves[i].accent)
+    };
 
     let callback = RenderCallback::new(|ctx| {
         log_render();
@@ -258,7 +343,7 @@ fn app() -> impl IntoElement {
     });
 
     let mut leaf_index = 0usize;
-    let tree = make_node(0, &mut leaf_index, frame, 1.0, false);
+    let tree = make_node(0, &mut leaf_index, &accents, 1.0, false);
 
     rect()
         .expanded()
@@ -287,26 +372,7 @@ fn app() -> impl IntoElement {
                             FontWeight::NORMAL,
                         )),
                 )
-                .child(
-                    rect()
-                        .height(Size::px(26.))
-                        .padding((0., 10.))
-                        .corner_radius(8.)
-                        .background(PILL_BG)
-                        .border(
-                            Border::new()
-                                .alignment(BorderAlignment::Inner)
-                                .fill(PILL_BORDER)
-                                .width(1.),
-                        )
-                        .center()
-                        .child(txt(
-                            format!("FRAME {frame:04}"),
-                            11.,
-                            PILL_FG,
-                            FontWeight::SEMI_BOLD,
-                        )),
-                ),
+                .child(FramePill),
         )
         .child(
             rect()

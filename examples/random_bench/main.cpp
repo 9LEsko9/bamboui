@@ -17,8 +17,10 @@
 // BamboUI · deterministic random dashboard benchmark scene.
 //
 // Mirrors GPUI's `crates/gpui/examples/random_bench.rs`: same seed, same 25
-// cards, same palette, same 32-bar live footer and same window size.
-// BENCH_ANIM=0 runs idiomatically static; BENCH_ANIM=1 (default) ticks 60 Hz.
+// static cards, same palette, same 32-bar live footer (bar heights and both
+// frame texts change per tick) and same window size. BENCH_ANIM=0 runs static;
+// BENCH_ANIM=1 (default) ticks 60 Hz via retained bindings;
+// BENCH_UPDATE_MODE=paint_only selects the manual paint-only path.
 
 #include <bamboo/bamboo.hpp>
 

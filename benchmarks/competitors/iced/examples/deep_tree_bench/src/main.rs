@@ -124,8 +124,10 @@ impl Bench {
         for i in (active..LEAVES).step_by(8) {
             self.leaves[i].value =
                 (self.leaves[i].value + 1 + (i % 7) as u32) % 1000;
+            self.labels[i].clear();
             let _ = write!(self.labels[i], "L{i:03} {:03}", self.leaves[i].value);
         }
+        self.pill_text.clear();
         let _ = write!(self.pill_text, "FRAME {:04}", self.frame);
     }
 

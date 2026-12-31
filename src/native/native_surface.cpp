@@ -361,7 +361,7 @@ struct NativeSurface::Impl {
             report_plugin_failure_locked("paint", result, errbuf, sizeof(errbuf));
             return;
         }
-        if (frame.struct_size != 0 && frame.struct_size < sizeof(bamboo_native_frame)) {
+        if (frame.struct_size == 0 || frame.struct_size < sizeof(bamboo_native_frame)) {
             if (frame.frame_id != 0 && api->release_frame)
                 api->release_frame(instance, frame.frame_id);
             mark_failed_locked("native surface: paint returned a frame with a small struct_size");

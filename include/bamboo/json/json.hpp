@@ -224,6 +224,8 @@ private:
             case 'u': {
                 unsigned codepoint = 0;
                 if (!parse_hex4(codepoint)) return false;
+                if (codepoint >= 0xDC00 && codepoint <= 0xDFFF)
+                    return fail("unpaired surrogate");
                 if (codepoint >= 0xD800 && codepoint <= 0xDBFF) {
                     if (m_pos + 6 > m_text.size() || m_text[m_pos] != '\\' ||
                         m_text[m_pos + 1] != 'u') {
@@ -287,6 +289,8 @@ private:
         const size_t digits_start = m_pos;
         while (m_pos < m_text.size() && m_text[m_pos] >= '0' && m_text[m_pos] <= '9') ++m_pos;
         if (m_pos == digits_start) return fail("expected value");
+        if (m_pos > digits_start + 1 && m_text[digits_start] == '0')
+            return fail("leading zero in number");
         if (m_pos < m_text.size() && m_text[m_pos] == '.') {
             ++m_pos;
             const size_t fraction_start = m_pos;

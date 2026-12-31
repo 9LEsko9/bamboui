@@ -613,13 +613,36 @@ void PtySession::close() {
     }
     if (child_ > 0) {
         int status = 0;
-        if (waitpid(static_cast<pid_t>(child_), &status, WNOHANG) == 0) {
+        const pid_t pid = static_cast<pid_t>(child_);
+        pid_t initial = 0;
+        do {
+            initial = waitpid(pid, &status, WNOHANG);
+        } while (initial < 0 && errno == EINTR);
+        if (initial != pid && !(initial < 0 && errno == ECHILD)) {
             // The child is a session leader: signal its process group first so
             // the whole job dies, then reap it.
-            if (::kill(-static_cast<pid_t>(child_), SIGHUP) != 0) {
-                ::kill(static_cast<pid_t>(child_), SIGHUP);
+            if (::kill(-pid, SIGHUP) != 0) {
+                ::kill(pid, SIGHUP);
             }
-            waitpid(static_cast<pid_t>(child_), &status, 0);
+            bool reaped = false;
+            for (int attempt = 0; attempt < 50; ++attempt) {
+                const pid_t result = waitpid(pid, &status, WNOHANG);
+                if (result == pid || (result < 0 && errno == ECHILD)) {
+                    reaped = true;
+                    break;
+                }
+                if (result < 0 && errno != EINTR) break;
+                usleep(10000);
+            }
+            if (!reaped) {
+                ::kill(pid, SIGKILL);
+                for (;;) {
+                    const pid_t result = waitpid(pid, &status, 0);
+                    if (result == pid || (result < 0 && errno == ECHILD)) break;
+                    if (result < 0 && errno == EINTR) continue;
+                    if (result < 0) continue;
+                }
+            }
         }
         child_ = -1;
     }

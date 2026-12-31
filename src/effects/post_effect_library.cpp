@@ -241,7 +241,7 @@ std::optional<PostEffectManifest> parse_post_effect_manifest(
         const json::Value* component = u.get("component");
         if (!slot || !component || slot->kind != json::Value::Kind::Number ||
             component->kind != json::Value::Kind::Number || slot->number < 0 ||
-            slot->number > 7 || component->number < 0 || component->number > 3) {
+            slot->number >= kPostParamSlots || component->number < 0 || component->number > 3) {
             return fail("post uniform '" + name + "': invalid slot/component");
         }
         spec.slot = int(slot->number);
@@ -329,6 +329,14 @@ std::vector<PostEffectLibrary::DiskFile> PostEffectLibrary::scan() const {
 void PostEffectLibrary::apply(const std::vector<DiskFile>& files) {
     std::map<std::string, PostEffectManifest, std::less<>> previous = std::move(m_effects);
     m_effects.clear();
+    const auto restore_previous = [&](std::string_view source_path) {
+        for (const auto& [id, old] : previous) {
+            if (old.source_path == source_path) {
+                m_effects[id] = old;
+                return;
+            }
+        }
+    };
     for (const assets::EmbeddedEffect& embedded : assets::effects()) {
         std::vector<EffectSourceFile> sources;
         for (const assets::EmbeddedFile& file : embedded.passes) {
@@ -338,6 +346,7 @@ void PostEffectLibrary::apply(const std::vector<DiskFile>& files) {
         auto parsed = parse_post_effect_manifest(embedded.json, sources, &error);
         if (!parsed) {
             BAMBOO_WARN("post effect '%s' invalid: %s", embedded.path, error.c_str());
+            restore_previous(embedded.path);
             continue;
         }
         parsed->source_path = embedded.path;
@@ -369,6 +378,7 @@ void PostEffectLibrary::apply(const std::vector<DiskFile>& files) {
         auto parsed = parse_post_effect_manifest(file.text, sources, &error);
         if (!parsed) {
             BAMBOO_WARN("post effect '%s' invalid: %s", file.path.c_str(), error.c_str());
+            restore_previous(file.path);
             continue;
         }
         parsed->source_path = file.path;

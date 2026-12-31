@@ -125,6 +125,14 @@ bool read_text(const fs::path& path, std::string* text) {
     text->assign((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
     return true;
 }
+
+std::string scene_id_from_json(std::string_view text) {
+    json::Parser parser(text);
+    auto root = parser.parse(nullptr);
+    if (!root || root->kind != json::Value::Kind::Object) return {};
+    const json::Value* id = root->get("id");
+    return id && id->kind == json::Value::Kind::String ? id->string : std::string{};
+}
 } // namespace
 
 std::optional<Scene3D> load_scene_json(std::string_view json_text, std::string* error,
@@ -306,11 +314,16 @@ std::vector<SceneLibrary::DiskFile> SceneLibrary::scan() const {
 void SceneLibrary::apply(const std::vector<DiskFile>& files) {
     std::map<std::string, Scene3D, std::less<>> previous = std::move(m_scenes);
     m_scenes.clear();
+    const auto restore_previous = [&](std::string_view id) {
+        const auto it = previous.find(std::string(id));
+        if (it != previous.end()) m_scenes[it->first] = it->second;
+    };
     for (const assets::EmbeddedScene& embedded : assets::scenes()) {
         std::string error;
         auto parsed = load_scene_json(embedded.json, &error, embedded.path);
         if (!parsed) {
             BAMBOO_WARN("scene '%s' invalid: %s", embedded.path, error.c_str());
+            restore_previous(scene_id_from_json(embedded.json));
             continue;
         }
         m_scenes[parsed->id] = std::move(*parsed);
@@ -320,11 +333,7 @@ void SceneLibrary::apply(const std::vector<DiskFile>& files) {
         auto parsed = load_scene_json(file.text, &error, file.path);
         if (!parsed) {
             BAMBOO_WARN("%s", error.c_str());
-            // Keep the previous good version for this file (matched by path).
-            for (auto& [id, old] : previous) {
-                (void)id;
-                (void)old;
-            }
+            restore_previous(scene_id_from_json(file.text));
             continue;
         }
         m_scenes[parsed->id] = std::move(*parsed);

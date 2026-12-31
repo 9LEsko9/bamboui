@@ -18,6 +18,7 @@
 #define BAMBOO_EMBEDDED_C_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,6 +39,10 @@ BambooEmbedded* bamboo_embedded_create(BambooBuildFn build, void* userdata);
    top-down, 4 bytes per pixel. Returns 1 on success. */
 int bamboo_embedded_render(BambooEmbedded* handle, int w, int h,
                            uint8_t* rgba, int* out_stride);
+/* Capacity-checked variant. `rgba_capacity` is the writable byte count. */
+int bamboo_embedded_render_with_capacity(BambooEmbedded* handle, int w, int h,
+                                         uint8_t* rgba, size_t rgba_capacity,
+                                         int* out_stride);
 
 void bamboo_embedded_pointer(BambooEmbedded* handle, float x, float y);
 void bamboo_embedded_mouse(BambooEmbedded* handle, int down);
@@ -45,8 +50,10 @@ void bamboo_embedded_destroy(BambooEmbedded* handle);
 
 /* Helpers for C hosts that want to build a view without C++ constructors. */
 BambooElement* bamboo_element_new(void);
+void bamboo_element_destroy(BambooElement* element);
 void bamboo_element_set_text(BambooElement* element, BambooUi* ui,
                              const char* value, float size);
+/* Adding a child transfers its ownership to the parent. */
 void bamboo_element_add_child(BambooElement* parent, BambooElement* child);
 
 #ifdef __cplusplus

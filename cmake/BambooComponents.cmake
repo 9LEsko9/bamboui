@@ -23,6 +23,40 @@
 # Every folder found generates one entry of build/generated/component_table.cpp:
 # the manifest JSON is embedded verbatim and paired with the component's C entry
 # point, so adding a component needs no edit to the core or to this file.
+function(_bamboo_choose_raw_delimiter out prefix text)
+    string(REGEX REPLACE "[^A-Za-z0-9_]" "" base "${prefix}")
+    if(base STREQUAL "")
+        set(base "BAMBOO")
+    endif()
+    string(LENGTH "${base}" base_length)
+    if(base_length GREATER 16)
+        string(SUBSTRING "${base}" 0 16 base)
+    endif()
+    set(index 0)
+    while(TRUE)
+        set(candidate "${base}")
+        if(index GREATER 0)
+            set(suffix "${index}")
+            string(LENGTH "${suffix}" suffix_length)
+            math(EXPR prefix_length "16 - ${suffix_length}")
+            if(prefix_length GREATER 0)
+                string(SUBSTRING "${base}" 0 ${prefix_length} candidate_base)
+                set(candidate "${candidate_base}${suffix}")
+            else()
+                string(SHA256 "${text};${index}" digest)
+                string(SUBSTRING "${digest}" 0 16 candidate)
+            endif()
+        endif()
+        string(CONCAT terminator ")" "${candidate}" "\"")
+        string(FIND "${text}" "${terminator}" collision)
+        if(collision EQUAL -1)
+            set(${out} "${candidate}" PARENT_SCOPE)
+            return()
+        endif()
+        math(EXPR index "${index} + 1")
+    endwhile()
+endfunction()
+
 function(bamboo_scan_components out_sources out_table)
     file(GLOB manifests CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/components/*/data/component.json")
 
@@ -60,11 +94,7 @@ function(bamboo_scan_components out_sources out_table)
 
         # C++ raw-string delimiters are capped at 16 characters. Long component
         # ids (e.g. "containers") would otherwise generate invalid C++.
-        set(delimiter "BAMBOO_${id}")
-        string(LENGTH "${delimiter}" delimiter_len)
-        if(delimiter_len GREATER 16)
-            set(delimiter "BAMBOO")
-        endif()
+        _bamboo_choose_raw_delimiter(delimiter "BAMBOO" "${raw}")
 
         string(JSON entry ERROR_VARIABLE entry_error GET "${raw}" entry)
         if(entry_error OR NOT entry)

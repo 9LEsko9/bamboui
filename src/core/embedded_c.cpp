@@ -20,6 +20,7 @@
 #include <bamboo/core/embedded.hpp>
 
 #include <cstring>
+#include <climits>
 #include <memory>
 #include <string>
 
@@ -63,11 +64,22 @@ BambooEmbedded* bamboo_embedded_create(BambooBuildFn build, void* userdata) {
 
 int bamboo_embedded_render(BambooEmbedded* handle, int w, int h,
                            uint8_t* rgba, int* out_stride) {
+    return bamboo_embedded_render_with_capacity(handle, w, h, rgba, SIZE_MAX, out_stride);
+}
+
+int bamboo_embedded_render_with_capacity(BambooEmbedded* handle, int w, int h,
+                                         uint8_t* rgba, size_t rgba_capacity,
+                                         int* out_stride) {
     if (!handle || !rgba || w <= 0 || h <= 0) return 0;
+    if (static_cast<size_t>(w) > SIZE_MAX / 4) return 0;
+    const size_t row_bytes = static_cast<size_t>(w) * 4;
+    if (row_bytes > static_cast<size_t>(INT_MAX)) return 0;
+    if (row_bytes > SIZE_MAX / static_cast<size_t>(h) ||
+        rgba_capacity < row_bytes * static_cast<size_t>(h)) return 0;
     const std::vector<uint8_t> pixels = handleOf(handle)->impl->render(w, h);
-    if (pixels.empty()) return 0;
+    if (pixels.size() != row_bytes * static_cast<size_t>(h)) return 0;
     std::memcpy(rgba, pixels.data(), pixels.size());
-    if (out_stride) *out_stride = w * 4;
+    if (out_stride) *out_stride = static_cast<int>(row_bytes);
     return 1;
 }
 
@@ -87,6 +99,10 @@ BambooElement* bamboo_element_new(void) {
     return reinterpret_cast<BambooElement*>(new bamboo::Element());
 }
 
+void bamboo_element_destroy(BambooElement* element) {
+    delete asElement(element);
+}
+
 void bamboo_element_set_text(BambooElement* element, BambooUi* ui,
                              const char* value, float size) {
     if (!element || !ui || !value) return;
@@ -96,8 +112,9 @@ void bamboo_element_set_text(BambooElement* element, BambooUi* ui,
 }
 
 void bamboo_element_add_child(BambooElement* parent, BambooElement* child) {
-    if (!parent || !child) return;
+    if (!parent || !child || parent == child) return;
     asElement(parent)->child(*asElement(child));
+    delete asElement(child);
 }
 
 } // extern "C"

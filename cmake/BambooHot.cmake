@@ -239,7 +239,8 @@ BAMBOO_MODULE_EXPORT ::bamboo::Element bamboo_module_build(::bamboo::Ui& ui) {
 
     set(watch_list "")
     foreach(root IN LISTS watch_roots)
-        string(APPEND watch_list "        R\"BAMBOO(${root})BAMBOO\",\n")
+        bamboo_embed_cpp_string(root_literal "${root}" "BAMBOO_HOT_WATCH")
+        string(APPEND watch_list "        ${root_literal},\n")
     endforeach()
 
     # Running the generator's own tool skips the `cmake --build` wrapper, which
@@ -259,7 +260,8 @@ BAMBOO_MODULE_EXPORT ::bamboo::Element bamboo_module_build(::bamboo::Ui& ui) {
     set(hot_includes "")
     foreach(source IN LISTS HOT_VIEW_SOURCES)
         get_filename_component(absolute "${source}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
-        string(APPEND hot_sources "        R\"BAMBOO(${absolute})BAMBOO\",\n")
+        bamboo_embed_cpp_string(source_literal "${absolute}" "BAMBOO_HOT_SOURCE")
+        string(APPEND hot_sources "        ${source_literal},\n")
         get_filename_component(directory "${absolute}" DIRECTORY)
         list(APPEND hot_includes "${directory}")
     endforeach()
@@ -278,7 +280,8 @@ BAMBOO_MODULE_EXPORT ::bamboo::Element bamboo_module_build(::bamboo::Ui& ui) {
     list(REMOVE_DUPLICATES hot_includes)
     set(hot_include_list "")
     foreach(directory IN LISTS hot_includes)
-        string(APPEND hot_include_list "        R\"BAMBOO(${directory})BAMBOO\",\n")
+        bamboo_embed_cpp_string(include_literal "${directory}" "BAMBOO_HOT_INCLUDE")
+        string(APPEND hot_include_list "        ${include_literal},\n")
     endforeach()
 
     set(hot_define_list "")
@@ -286,7 +289,8 @@ BAMBOO_MODULE_EXPORT ::bamboo::Element bamboo_module_build(::bamboo::Ui& ui) {
     if(hot_target_defines)
         foreach(define IN LISTS hot_target_defines)
             if(NOT define MATCHES "\\$<")
-                string(APPEND hot_define_list "        R\"BAMBOO(${define})BAMBOO\",\n")
+                bamboo_embed_cpp_string(define_literal "${define}" "BAMBOO_HOT_DEFINE")
+                string(APPEND hot_define_list "        ${define_literal},\n")
             endif()
         endforeach()
     endif()
@@ -294,7 +298,8 @@ BAMBOO_MODULE_EXPORT ::bamboo::Element bamboo_module_build(::bamboo::Ui& ui) {
     set(hot_header_list "")
     foreach(header IN LISTS HOT_PCH_HEADERS)
         string(REGEX REPLACE "^<|>$" "" header "${header}")
-        string(APPEND hot_header_list "        R\"BAMBOO(${header})BAMBOO\",\n")
+        bamboo_embed_cpp_string(header_literal "${header}" "BAMBOO_HOT_HEADER")
+        string(APPEND hot_header_list "        ${header_literal},\n")
     endforeach()
 
     if(BAMBOO_HOT_REPL_FOUND)
@@ -302,6 +307,14 @@ BAMBOO_MODULE_EXPORT ::bamboo::Element bamboo_module_build(::bamboo::Ui& ui) {
     else()
         set(hot_engine "build")
     endif()
+
+    bamboo_embed_cpp_string(hot_engine_literal "${hot_engine}" "BAMBOO_HOT_ENGINE")
+    bamboo_embed_cpp_string(hot_entry_literal "${HOT_VIEW_FUNCTION}" "BAMBOO_HOT_ENTRY")
+    bamboo_embed_cpp_string(hot_module_path_literal "${module_file}" "BAMBOO_HOT_MODULE_PATH")
+    bamboo_embed_cpp_string(hot_build_dir_literal "${CMAKE_BINARY_DIR}" "BAMBOO_HOT_BUILD_DIR")
+    bamboo_embed_cpp_string(hot_target_literal "${HOT_MODULE_NAME}" "BAMBOO_HOT_TARGET")
+    bamboo_embed_cpp_string(hot_build_tool_literal "${hot_build_tool}" "BAMBOO_HOT_BUILD_TOOL")
+    bamboo_embed_cpp_string(hot_stage_dir_literal "${stage_dir}" "BAMBOO_HOT_STAGE_DIR")
 
     # The description lives in its own header so the app's tests can open the
     # same session the window does, without repeating any of it.
@@ -317,14 +330,14 @@ inline const Config& ${target}_config() {
     static const Config config = [] {
         Config config;
         config.enabled = true;
-        config.engine = R\"BAMBOO(${hot_engine})BAMBOO\";
-        config.entry = R\"BAMBOO(${HOT_VIEW_FUNCTION})BAMBOO\";
+        config.engine = ${hot_engine_literal};
+        config.entry = ${hot_entry_literal};
         config.cxx_standard = ${CMAKE_CXX_STANDARD};
-        config.module_path = R\"BAMBOO(${module_file})BAMBOO\";
-        config.build_dir = R\"BAMBOO(${CMAKE_BINARY_DIR})BAMBOO\";
-        config.build_target = R\"BAMBOO(${HOT_MODULE_NAME})BAMBOO\";
-        config.build_tool = R\"BAMBOO(${hot_build_tool})BAMBOO\";
-        config.stage_dir = R\"BAMBOO(${stage_dir})BAMBOO\";
+        config.module_path = ${hot_module_path_literal};
+        config.build_dir = ${hot_build_dir_literal};
+        config.build_target = ${hot_target_literal};
+        config.build_tool = ${hot_build_tool_literal};
+        config.stage_dir = ${hot_stage_dir_literal};
         config.debounce_ms = ${BAMBOO_HOT_DEBOUNCE_MS};
         config.poll_ms = 120.0;
         config.watch = {

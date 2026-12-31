@@ -101,6 +101,8 @@ bool ImeService::start(const ImeHostContext& host, std::string* error) {
         m_backend->set_wake_callback([this] {
             if (m_wake) m_wake();
         });
+        m_backend_active_seen = false;
+        m_backend_failure_reported = false;
         return true;
     };
 
@@ -111,6 +113,7 @@ bool ImeService::start(const ImeHostContext& host, std::string* error) {
             return false;
         }
         if (error) error->clear();
+        sync_active_backend();
         return true;
     }
 
@@ -125,6 +128,7 @@ bool ImeService::start(const ImeHostContext& host, std::string* error) {
     const std::string requested_name(m_config.backend);
     if (install(std::move(backend))) {
         if (error) *error = fallback ? resolve_error : std::string{};
+        sync_active_backend();
         return true;
     }
     // Start failed (e.g. IBus bus address unreachable): fall back to auto
@@ -147,6 +151,7 @@ bool ImeService::start(const ImeHostContext& host, std::string* error) {
                          local_error + "; using fallback '" +
                          std::string(m_backend->name()) + "'";
             }
+            sync_active_backend();
             return true;
         }
     }
@@ -157,6 +162,7 @@ bool ImeService::start(const ImeHostContext& host, std::string* error) {
         *error = "backend '" + requested_name + "' failed to start: " + local_error +
                  (none_ok ? "; using no-op backend" : "; no-op backend failed too");
     }
+    sync_active_backend();
     return none_ok;
 }
 
@@ -172,9 +178,33 @@ void ImeService::stop() {
         m_backend->stop();
         m_backend.reset();
     }
+    m_backend_active_seen = false;
+    m_backend_failure_reported = false;
 }
 
 bool ImeService::started() const { return m_backend && m_backend->started(); }
+
+void ImeService::sync_active_backend() {
+    if (!m_backend || !m_backend->started()) return;
+    const ImeBackendState state = m_backend->state();
+    const bool active = state == ImeBackendState::Active;
+    if (active && !m_backend_active_seen) {
+        m_backend_active_seen = true;
+        if (m_config.enabled && !m_client_id.empty()) {
+            m_backend->focus_in();
+            m_backend->set_cursor_rect(m_cursor_rect);
+            if (!m_surrounding.text.empty())
+                m_backend->set_surrounding_text(m_surrounding);
+        }
+    } else if (!active) {
+        m_backend_active_seen = false;
+    }
+    if (state == ImeBackendState::Failed && !m_backend_failure_reported) {
+        m_backend_failure_reported = true;
+        BAMBOO_WARN("ime: backend '%s' failed asynchronously; keyboard input keeps working without composition",
+                    std::string(m_backend->name()).c_str());
+    }
+}
 
 std::string_view ImeService::backend_name() const {
     return m_backend ? m_backend->name() : std::string_view{};
@@ -406,6 +436,7 @@ void ImeService::dispatch_event(const ImeEvent& event) {
 
 bool ImeService::poll() {
     if (!m_backend) return false;
+    sync_active_backend();
     m_scratch.clear();
     m_backend->poll(m_scratch);
     if (m_scratch.empty()) return false;

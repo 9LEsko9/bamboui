@@ -308,11 +308,11 @@ struct IbusImeBackend::Impl {
     guint subscription = 0;
     std::thread worker{};
     std::mutex mutex{};
-    std::condition_variable cv{};
-    bool ready = false;
-    bool setup_ok = false;
     std::string setup_error{};
-    bool stop_requested = false;
+    std::atomic<bool> stop_requested{false};
+    std::atomic<bool> timed_out{false};
+    GCancellable* connect_cancellable = nullptr;
+    guint connect_timeout_source = 0;
     std::vector<ImeEvent> queue{};
     std::atomic<bool> started{false};
     std::atomic<ImeBackendState> state{ImeBackendState::Stopped};
@@ -473,87 +473,171 @@ struct IbusImeBackend::Impl {
         }
     }
 
-    void worker_main() {
-        GMainContext* ctx = g_main_context_new();
-        g_main_context_push_thread_default(ctx);
-        context = ctx;
+    void notify_ui() {
+        WakeCallback wake_copy;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            wake_copy = wake;
+        }
+        if (wake_copy) wake_copy();
+    }
 
+    static gboolean connect_timeout_cb(gpointer data) {
+        auto* impl = static_cast<Impl*>(data);
+        impl->connect_timeout_source = 0;
+        impl->timed_out.store(true);
+        GCancellable* cancel = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(impl->mutex);
+            impl->setup_error = "timed out connecting to IBus";
+            if (impl->connect_cancellable) {
+                cancel = impl->connect_cancellable;
+                g_object_ref(cancel);
+            }
+        }
+        if (cancel) {
+            g_cancellable_cancel(cancel);
+            g_object_unref(cancel);
+        }
+        return G_SOURCE_REMOVE;
+    }
+
+    static void on_connected(GObject* source, GAsyncResult* result, gpointer data) {
+        auto* impl = static_cast<Impl*>(data);
         GError* error = nullptr;
-        connection = g_dbus_connection_new_for_address_sync(
-            address.c_str(),
-            GDBusConnectionFlags(G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT |
-                                 G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION),
-            nullptr, nullptr, &error);
-        if (!connection) {
-            setup_error = error && error->message ? error->message : "connect failed";
+        (void)source;
+        GDBusConnection* conn = g_dbus_connection_new_for_address_finish(result, &error);
+        if (impl->connect_timeout_source) {
+            g_source_remove(impl->connect_timeout_source);
+            impl->connect_timeout_source = 0;
+        }
+        if (!conn) {
+            if (!impl->stop_requested.load()) {
+                {
+                    std::lock_guard<std::mutex> lock(impl->mutex);
+                    if (impl->setup_error.empty()) {
+                        impl->setup_error = error && error->message ? error->message
+                                                                    : "connect failed";
+                    }
+                }
+                impl->state.store(ImeBackendState::Failed);
+                impl->notify_ui();
+            } else {
+                impl->state.store(ImeBackendState::Stopped);
+            }
             if (error) g_error_free(error);
-            finish_setup(false);
+            if (impl->loop) g_main_loop_quit(impl->loop);
             return;
         }
+        if (error) {
+            g_error_free(error);
+            error = nullptr;
+        }
+        if (impl->stop_requested.load()) {
+            g_object_unref(conn);
+            impl->state.store(ImeBackendState::Stopped);
+            if (impl->loop) g_main_loop_quit(impl->loop);
+            return;
+        }
+        impl->connection = conn;
 
         GVariant* reply = g_dbus_connection_call_sync(
-            connection, config.ibus.service_name.c_str(),
-            config.ibus.object_path.c_str(), kBusInterface, "CreateInputContext",
-            g_variant_new("(s)", config.ibus.client_name.c_str()),
+            impl->connection, impl->config.ibus.service_name.c_str(),
+            impl->config.ibus.object_path.c_str(), kBusInterface, "CreateInputContext",
+            g_variant_new("(s)", impl->config.ibus.client_name.c_str()),
             G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE,
-            config.ibus.connect_timeout_ms, nullptr, &error);
+            impl->config.ibus.connect_timeout_ms, nullptr, &error);
         if (!reply) {
-            setup_error = error && error->message ? error->message
-                                                  : "CreateInputContext failed";
+            if (!impl->stop_requested.load()) {
+                {
+                    std::lock_guard<std::mutex> lock(impl->mutex);
+                    impl->setup_error = error && error->message
+                                            ? error->message
+                                            : "CreateInputContext failed";
+                }
+                impl->state.store(ImeBackendState::Failed);
+                impl->notify_ui();
+            } else {
+                impl->state.store(ImeBackendState::Stopped);
+            }
             if (error) g_error_free(error);
-            cleanup_connection();
-            finish_setup(false);
+            if (impl->loop) g_main_loop_quit(impl->loop);
             return;
         }
         const gchar* path = nullptr;
         g_variant_get(reply, "(&o)", &path);
-        context_path = path ? path : "";
+        const std::string context_path_copy = path ? path : "";
         g_variant_unref(reply);
+        {
+            std::lock_guard<std::mutex> lock(impl->mutex);
+            impl->context_path = context_path_copy;
+        }
 
         // Advertise focus + preedit + lookup table + surrounding text before
         // FocusIn (IBus rejects FocusIn without the FOCUS capability).
         const uint32_t caps_mask =
             kIbusCapPreedit | kIbusCapLookupTable | kIbusCapFocus | kIbusCapSurrounding;
-        GVariant* caps_reply = call(kInputContextInterface, "SetCapabilities",
-                                    g_variant_new("(u)", caps_mask), nullptr,
-                                    config.ibus.call_timeout_ms);
+        GVariant* caps_reply = impl->call(kInputContextInterface, "SetCapabilities",
+                                          g_variant_new("(u)", caps_mask), nullptr,
+                                          impl->config.ibus.call_timeout_ms);
         if (caps_reply) g_variant_unref(caps_reply);
 
-        subscription = g_dbus_connection_signal_subscribe(
-            connection, config.ibus.service_name.c_str(), kInputContextInterface,
-            nullptr, context_path.c_str(), nullptr, G_DBUS_SIGNAL_FLAGS_NONE,
-            &Impl::on_signal, this, nullptr);
+        impl->subscription = g_dbus_connection_signal_subscribe(
+            impl->connection, impl->config.ibus.service_name.c_str(),
+            kInputContextInterface, nullptr, context_path_copy.c_str(), nullptr,
+            G_DBUS_SIGNAL_FLAGS_NONE, &Impl::on_signal, impl, nullptr);
+        if (impl->stop_requested.load()) {
+            impl->state.store(ImeBackendState::Stopped);
+            if (impl->loop) g_main_loop_quit(impl->loop);
+            return;
+        }
+        impl->state.store(ImeBackendState::Active);
+        impl->notify_ui();
+    }
 
+    void worker_main() {
+        GMainContext* ctx = g_main_context_new();
+        g_main_context_push_thread_default(ctx);
+        context = ctx;
         loop = g_main_loop_new(ctx, FALSE);
+        if (stop_requested.load()) {
+            cleanup_connection();
+            g_main_context_pop_thread_default(ctx);
+            g_main_context_unref(ctx);
+            context = nullptr;
+            state.store(ImeBackendState::Stopped);
+            return;
+        }
         {
             std::lock_guard<std::mutex> lock(mutex);
-            ready = true;
-            setup_ok = true;
+            connect_cancellable = g_cancellable_new();
+            setup_error.clear();
         }
-        cv.notify_all();
+        const int timeout_ms = std::max(1, config.ibus.connect_timeout_ms);
+        connect_timeout_source =
+            g_timeout_add(guint(timeout_ms), &Impl::connect_timeout_cb, this);
+        g_dbus_connection_new_for_address(
+            address.c_str(),
+            GDBusConnectionFlags(G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT |
+                                 G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION),
+            nullptr, connect_cancellable, &Impl::on_connected, this);
         g_main_loop_run(loop);
-        cleanup_connection();
+
+        if (connect_timeout_source) {
+            g_source_remove(connect_timeout_source);
+            connect_timeout_source = 0;
+        }
         {
             std::lock_guard<std::mutex> lock(mutex);
-            ready = false;
+            if (connect_cancellable) {
+                g_object_unref(connect_cancellable);
+                connect_cancellable = nullptr;
+            }
         }
+        cleanup_connection();
         g_main_context_pop_thread_default(ctx);
         g_main_context_unref(ctx);
         context = nullptr;
-    }
-
-    void finish_setup(bool ok) {
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            ready = true;
-            setup_ok = ok;
-        }
-        cv.notify_all();
-        if (!ok && context) {
-            g_main_context_pop_thread_default(context);
-            g_main_context_unref(context);
-            context = nullptr;
-        }
     }
 
     void cleanup_connection() {
@@ -614,11 +698,27 @@ bool IbusImeBackend::start(const ImeConfig& config, const ImeHostContext& host,
     Impl& impl = *m_impl;
     impl.config = config;
     impl.host = host;
+    impl.stop_requested.store(false);
+    impl.timed_out.store(false);
     impl.address = discover_bus_address(config, true);
     if (impl.address.empty()) {
         if (error) *error = "IBus bus address not found (IBUS_ADDRESS / ~/.config/ibus/bus)";
         impl.state = ImeBackendState::Unavailable;
         return false;
+    }
+    // Fast preflight for a local unix socket: an obviously absent file fails
+    // synchronously so ImeService can fall back immediately without waiting
+    // for a D-Bus connect timeout.
+    constexpr std::string_view kUnixPathPrefix = "unix:path=";
+    if (impl.address.rfind(kUnixPathPrefix, 0) == 0) {
+        std::string socket_path = impl.address.substr(kUnixPathPrefix.size());
+        const size_t comma = socket_path.find(',');
+        if (comma != std::string::npos) socket_path.resize(comma);
+        if (!socket_path.empty() && !std::filesystem::exists(socket_path)) {
+            if (error) *error = "IBus bus socket not found: " + socket_path;
+            impl.state = ImeBackendState::Unavailable;
+            return false;
+        }
     }
     impl.capabilities = ImeCapabilities{};
     impl.capabilities.preedit = true;
@@ -634,40 +734,17 @@ bool IbusImeBackend::start(const ImeConfig& config, const ImeHostContext& host,
     impl.has_rect = false;
     {
         std::lock_guard<std::mutex> lock(impl.mutex);
-        impl.ready = false;
-        impl.setup_ok = false;
         impl.setup_error.clear();
         impl.queue.clear();
+        impl.context_path.clear();
     }
-    impl.state = ImeBackendState::Starting;
-    impl.worker = std::thread([&impl] { impl.worker_main(); });
-    {
-        std::unique_lock<std::mutex> lock(impl.mutex);
-        const auto timeout =
-            std::chrono::milliseconds(config.ibus.connect_timeout_ms + 2000);
-        impl.cv.wait_for(lock, timeout, [&impl] { return impl.ready; });
-        if (!impl.ready) {
-            lock.unlock();
-            if (error) *error = "timed out connecting to IBus";
-            // Ask the worker to bail out if it ever gets a loop; join may wait
-            // for the GDBus connect timeout but bad addresses fail quickly.
-            if (impl.worker.joinable()) impl.worker.join();
-            impl.state = ImeBackendState::Failed;
-            return false;
-        }
-        if (!impl.setup_ok) {
-            const std::string message = impl.setup_error;
-            lock.unlock();
-            if (impl.worker.joinable()) impl.worker.join();
-            if (error) *error = "IBus: " + message;
-            impl.state = ImeBackendState::Failed;
-            return false;
-        }
-    }
+    impl.state.store(ImeBackendState::Starting);
     impl.started.store(true);
-    impl.state = ImeBackendState::Active;
+    // The worker connects asynchronously with the configured timeout. start()
+    // never waits for it, so a slow/unresponsive IBus service cannot stall the
+    // window or the first frame.
+    impl.worker = std::thread([&impl] { impl.worker_main(); });
     if (error) error->clear();
-    (void)host;
     return true;
 #else
     (void)config;
@@ -683,20 +760,28 @@ bool IbusImeBackend::start(const ImeConfig& config, const ImeHostContext& host,
 void IbusImeBackend::stop() {
 #if defined(BAMBOO_HAVE_IBUS)
     Impl& impl = *m_impl;
-    if (!impl.started.exchange(false)) {
-        if (impl.worker.joinable()) impl.worker.join();
-        impl.state = ImeBackendState::Stopped;
-        return;
+    impl.stop_requested.store(true);
+    {
+        std::lock_guard<std::mutex> lock(impl.mutex);
+        if (impl.connect_cancellable) g_cancellable_cancel(impl.connect_cancellable);
     }
-    if (impl.connection && !impl.context_path.empty()) {
-        GError* error = nullptr;
-        GVariant* reply = g_dbus_connection_call_sync(
-            impl.connection, impl.config.ibus.service_name.c_str(),
-            impl.context_path.c_str(), kServiceInterface, "Destroy", nullptr, nullptr,
-            G_DBUS_CALL_FLAGS_NONE, impl.config.ibus.call_timeout_ms, nullptr,
-            &error);
-        if (reply) g_variant_unref(reply);
-        if (error) g_error_free(error);
+    if (impl.started.exchange(false) &&
+        impl.state.load() == ImeBackendState::Active && impl.connection) {
+        std::string path;
+        {
+            std::lock_guard<std::mutex> lock(impl.mutex);
+            path = impl.context_path;
+        }
+        if (!path.empty()) {
+            GError* error = nullptr;
+            GVariant* reply = g_dbus_connection_call_sync(
+                impl.connection, impl.config.ibus.service_name.c_str(),
+                path.c_str(), kServiceInterface, "Destroy", nullptr, nullptr,
+                G_DBUS_CALL_FLAGS_NONE, impl.config.ibus.call_timeout_ms, nullptr,
+                &error);
+            if (reply) g_variant_unref(reply);
+            if (error) g_error_free(error);
+        }
     }
     if (impl.context) {
         g_main_context_invoke(impl.context, &Impl::quit_loop_cb, impl.loop);
@@ -705,9 +790,15 @@ void IbusImeBackend::stop() {
     {
         std::lock_guard<std::mutex> lock(impl.mutex);
         impl.queue.clear();
+        impl.context_path.clear();
     }
-    impl.context_path.clear();
-    impl.state = ImeBackendState::Stopped;
+    impl.state.store(ImeBackendState::Stopped);
+    impl.stop_requested.store(false);
+    impl.timed_out.store(false);
+    impl.last_preedit_text.clear();
+    impl.last_preedit_cursor = 0;
+    impl.has_rect = false;
+    impl.last_rect = ImeRect{};
 #else
     m_impl->started = false;
     m_impl->state = ImeBackendState::Stopped;
@@ -741,6 +832,7 @@ std::string IbusImeBackend::bus_address() const {
 
 std::string IbusImeBackend::context_path() const {
 #if defined(BAMBOO_HAVE_IBUS)
+    std::lock_guard<std::mutex> lock(m_impl->mutex);
     return m_impl->context_path;
 #else
     return {};
@@ -750,7 +842,7 @@ std::string IbusImeBackend::context_path() const {
 void IbusImeBackend::focus_in() {
 #if defined(BAMBOO_HAVE_IBUS)
     Impl& impl = *m_impl;
-    if (!impl.started.load()) return;
+    if (!impl.started.load() || impl.state.load() != ImeBackendState::Active) return;
     if (GVariant* reply = impl.call(kInputContextInterface, "FocusIn", nullptr, nullptr,
                                     impl.config.ibus.call_timeout_ms)) {
         g_variant_unref(reply);
@@ -764,7 +856,7 @@ void IbusImeBackend::focus_in() {
 void IbusImeBackend::focus_out() {
 #if defined(BAMBOO_HAVE_IBUS)
     Impl& impl = *m_impl;
-    if (!impl.started.load()) return;
+    if (!impl.started.load() || impl.state.load() != ImeBackendState::Active) return;
     if (GVariant* reply = impl.call(kInputContextInterface, "FocusOut", nullptr, nullptr,
                                     impl.config.ibus.call_timeout_ms)) {
         g_variant_unref(reply);
@@ -775,7 +867,7 @@ void IbusImeBackend::focus_out() {
 void IbusImeBackend::reset() {
 #if defined(BAMBOO_HAVE_IBUS)
     Impl& impl = *m_impl;
-    if (!impl.started.load()) return;
+    if (!impl.started.load() || impl.state.load() != ImeBackendState::Active) return;
     if (GVariant* reply = impl.call(kInputContextInterface, "Reset", nullptr, nullptr,
                                     impl.config.ibus.call_timeout_ms)) {
         g_variant_unref(reply);
@@ -786,7 +878,7 @@ void IbusImeBackend::reset() {
 bool IbusImeBackend::process_key_event(const ImeKeyEvent& event) {
 #if defined(BAMBOO_HAVE_IBUS)
     Impl& impl = *m_impl;
-    if (!impl.started.load()) return false;
+    if (!impl.started.load() || impl.state.load() != ImeBackendState::Active) return false;
     if (event.action != 1 && event.action != 3) return false;
     uint32_t keyval = event.keyval;
     if (keyval == 0) keyval = keyval_from_key(event.key, event.mods);
@@ -813,7 +905,7 @@ void IbusImeBackend::set_cursor_rect(const ImeRect& rect) {
     if (impl.has_rect && impl.last_rect == rect) return;
     impl.last_rect = rect;
     impl.has_rect = true;
-    if (!impl.started.load()) return;
+    if (!impl.started.load() || impl.state.load() != ImeBackendState::Active) return;
     const int x = int((rect.x >= 0.0f ? rect.x + 0.5f : rect.x - 0.5f));
     const int y = int((rect.y >= 0.0f ? rect.y + 0.5f : rect.y - 0.5f));
     const int w = std::max(1, int((rect.w >= 0.0f ? rect.w + 0.5f : rect.w - 0.5f)));
@@ -833,7 +925,7 @@ void IbusImeBackend::set_cursor_rect(const ImeRect& rect) {
 void IbusImeBackend::set_surrounding_text(const ImeSurroundingText& text) {
 #if defined(BAMBOO_HAVE_IBUS)
     Impl& impl = *m_impl;
-    if (!impl.started.load()) return;
+    if (!impl.started.load() || impl.state.load() != ImeBackendState::Active) return;
     const uint32_t cursor_chars = utf8_byte_to_char(text.text, text.cursor);
     const uint32_t anchor_chars = utf8_byte_to_char(text.text, text.anchor);
     GVariant* text_variant = make_ibus_text_variant(text.text);
@@ -853,7 +945,7 @@ void IbusImeBackend::set_capabilities(const ImeCapabilities& capabilities) {
 #if defined(BAMBOO_HAVE_IBUS)
     Impl& impl = *m_impl;
     impl.capabilities = capabilities;
-    if (!impl.started.load()) return;
+    if (!impl.started.load() || impl.state.load() != ImeBackendState::Active) return;
     uint32_t mask = 0;
     if (capabilities.preedit) mask |= kIbusCapPreedit;
     if (capabilities.candidates) mask |= kIbusCapLookupTable;

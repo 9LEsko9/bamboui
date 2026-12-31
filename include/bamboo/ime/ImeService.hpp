@@ -138,6 +138,9 @@ public:
 private:
     void clear_preedit(bool notify);
     void dispatch_commit(std::string_view text);
+    // Replays focus/cursor/surrounding state when an asynchronous backend
+    // (IBus) transitions to Active after start() returned.
+    void sync_active_backend();
 
     ImeConfig m_config{};
     std::unique_ptr<ImeBackend> m_backend{};
@@ -155,6 +158,8 @@ private:
     std::function<void(const ImeCandidateList&)> m_on_candidates{};
     std::function<void()> m_wake{};
     std::vector<ImeEvent> m_scratch{};
+    bool m_backend_active_seen = false;
+    bool m_backend_failure_reported = false;
 };
 
 } // namespace bamboo::ime

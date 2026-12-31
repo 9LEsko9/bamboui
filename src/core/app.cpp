@@ -4154,6 +4154,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
 #endif
         return 1;
     }
+    state.m_startup.marks.glfw_init = since_process_start();
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
@@ -5643,9 +5644,14 @@ int App::run(const WindowOptions& options, const Theme& theme,
     // A run configuration can ask for the inspector without touching app code.
     if (devtools::enabled()) devtools::open();
 
-    // Start the selected IME backend (IBus/XIM/fake/none). Failure falls back
-    // to auto/none inside ImeService, so normal typing always keeps working.
-    {
+    // IME startup is deliberately off the first-frame critical path: the
+    // backend is started once the first frame is on screen. Until then normal
+    // key/char events still type text, and ImeService replays the focused
+    // client/cursor/surrounding state when an async backend becomes Active.
+    bool ime_start_attempted = false;
+    const auto start_ime = [&]() {
+        if (ime_start_attempted) return;
+        ime_start_attempted = true;
         state.m_startup.marks.ime_start_begin = since_process_start();
         const auto ime_begin = std::chrono::steady_clock::now();
         state.m_ime.set_wake_callback([] { glfwPostEmptyEvent(); });
@@ -5653,6 +5659,9 @@ int App::run(const WindowOptions& options, const Theme& theme,
         host.x11_display = state.m_x11_display;
         host.x11_window = state.m_x11_window;
         host.wayland = state.m_wayland;
+#if defined(_WIN32)
+        host.win32_hwnd = state.m_window_handle.win32_hwnd;
+#endif
         std::string ime_start_error;
         const bool ime_ok = state.m_ime.start(host, &ime_start_error);
         state.m_startup.ime = elapsed_ms(ime_begin);
@@ -5666,7 +5675,7 @@ int App::run(const WindowOptions& options, const Theme& theme,
             BAMBOO_INFO("ime: backend '%s' active",
                         std::string(state.m_ime.backend_name()).c_str());
         }
-    }
+    };
 
     bool gpu_ready = false;
     bool was_iconified = false;
@@ -6411,10 +6420,11 @@ int App::run(const WindowOptions& options, const Theme& theme,
                 snap.peak_rss_kb = bench::peak_rss_kb();
                 bench::report(snap);
                 // App loaded and first frame presented: parse the remaining
-                // manifests now, in the next idle iteration, so the analysis
-                // cost stays off the startup path (builders stay lazy).
-                state.schedule_after(0.0f, [&state]() {
+                // manifests and bring the IME backend up now, in the next
+                // idle iteration, so both stay off the startup path.
+                state.schedule_after(0.0f, [&state, &start_ime]() {
                     state.m_components.preload_parsed();
+                    start_ime();
                 });
             }
         } else if (scrolling_now) {

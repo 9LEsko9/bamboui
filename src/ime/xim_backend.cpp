@@ -57,9 +57,33 @@ struct XimImeBackend::Impl {
     Utf8LookupFn utf8_lookup = nullptr;
 
     void* display = nullptr;
+    unsigned long window = 0;
     void* im = nullptr;
     void* ic = nullptr;
     ImeKeyEvent last_key{};
+    bool has_rect = false;
+    ImeRect last_rect{};
+
+    // Opening the IM/IC talks to the XIM server and can block on a slow or
+    // absent IM server, so start() only prepares the library and the first
+    // focus/first use opens it.
+    bool ensure_open() {
+        if (ic) return true;
+        if (!display || !open_im || !create_ic) return false;
+        if (!im) {
+            im = open_im(display, nullptr, nullptr, nullptr);
+            if (!im) return false;
+        }
+        const unsigned long style = XIMPreeditNothing | XIMStatusNothing;
+        ic = create_ic(im, XNInputStyle, style, XNClientWindow, window,
+                       XNFocusWindow, window, static_cast<void*>(nullptr));
+        if (!ic) {
+            if (close_im && im) close_im(im);
+            im = nullptr;
+            return false;
+        }
+        return true;
+    }
 #endif
     bool started = false;
     ImeBackendState state = ImeBackendState::Stopped;
@@ -111,23 +135,10 @@ bool XimImeBackend::start(const ImeConfig& config, const ImeHostContext& host,
         return false;
     }
     impl.display = host.x11_display;
-    impl.im = impl.open_im(impl.display, nullptr, nullptr, nullptr);
-    if (!impl.im) {
-        if (error) *error = "XIM: XOpenIM failed";
-        return false;
-    }
-    const unsigned long style = XIMPreeditNothing | XIMStatusNothing;
-    impl.ic = impl.create_ic(impl.im, XNInputStyle, style, XNClientWindow,
-                             static_cast<unsigned long>(host.x11_window),
-                             XNFocusWindow,
-                             static_cast<unsigned long>(host.x11_window),
-                             static_cast<void*>(nullptr));
-    if (!impl.ic) {
-        if (impl.close_im) impl.close_im(impl.im);
-        impl.im = nullptr;
-        if (error) *error = "XIM: XCreateIC failed";
-        return false;
-    }
+    impl.window = static_cast<unsigned long>(host.x11_window);
+    impl.im = nullptr;
+    impl.ic = nullptr;
+    impl.has_rect = false;
     impl.started = true;
     impl.state = ImeBackendState::Active;
     impl.caps = ImeCapabilities{};
@@ -151,6 +162,8 @@ void XimImeBackend::stop() {
     impl.ic = nullptr;
     impl.im = nullptr;
     impl.display = nullptr;
+    impl.window = 0;
+    impl.has_rect = false;
     impl.events.clear();
 #endif
     m_impl->started = false;
@@ -163,7 +176,13 @@ ImeCapabilities XimImeBackend::capabilities() const { return m_impl->caps; }
 
 void XimImeBackend::focus_in() {
 #if defined(__linux__)
-    if (m_impl->set_ic_focus && m_impl->ic) m_impl->set_ic_focus(m_impl->ic);
+    Impl& impl = *m_impl;
+    if (!impl.started) return;
+    if (!impl.ensure_open()) {
+        impl.state = ImeBackendState::Failed;
+        return;
+    }
+    if (impl.set_ic_focus && impl.ic) impl.set_ic_focus(impl.ic);
 #endif
 }
 
@@ -189,7 +208,14 @@ bool XimImeBackend::process_key_event(const ImeKeyEvent& event) {
     return false;
 }
 
-void XimImeBackend::set_cursor_rect(const ImeRect& rect) { (void)rect; }
+void XimImeBackend::set_cursor_rect(const ImeRect& rect) {
+#if defined(__linux__)
+    m_impl->last_rect = rect;
+    m_impl->has_rect = true;
+#else
+    (void)rect;
+#endif
+}
 void XimImeBackend::set_surrounding_text(const ImeSurroundingText& text) {
     (void)text;
 }
@@ -205,7 +231,9 @@ void XimImeBackend::poll(std::vector<ImeEvent>& out) {
 
 bool XimImeBackend::filter_x11_event(void* x11_event) {
 #if defined(__linux__)
-    if (!m_impl->filter_event || !m_impl->ic || !x11_event) return false;
+    if (!m_impl->started || !x11_event) return false;
+    if (!m_impl->ic && !m_impl->ensure_open()) return false;
+    if (!m_impl->filter_event || !m_impl->ic) return false;
     return m_impl->filter_event(x11_event, nullptr) != 0;
 #else
     (void)x11_event;
@@ -215,7 +243,9 @@ bool XimImeBackend::filter_x11_event(void* x11_event) {
 
 bool XimImeBackend::lookup_utf8(void* x11_event, std::string& out) {
 #if defined(__linux__)
-    if (!m_impl->utf8_lookup || !m_impl->ic || !x11_event) return false;
+    if (!m_impl->started || !x11_event) return false;
+    if (!m_impl->ic && !m_impl->ensure_open()) return false;
+    if (!m_impl->utf8_lookup || !m_impl->ic) return false;
     char buffer[128];
     void* keysym = nullptr;
     int status = 0;

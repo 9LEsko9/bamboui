@@ -49,7 +49,12 @@
 #include <string_view>
 #include <vector>
 
+#include <chrono>
+#include <thread>
+
 #if !defined(_WIN32)
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 #endif
 
@@ -288,6 +293,101 @@ void test_config() {
     check(!error.empty(), "fallback reports diagnostic error");
     fallback_service.stop();
 }
+
+// ── Deferred / lazy start semantics ─────────────────────────────────────────
+void test_deferred_service_start() {
+    ime::ImeConfig cfg = ime::ImeConfig::defaults();
+    cfg.backend = "fake";
+    ime::ImeService service(cfg);
+    ime::ImeClientCallbacks callbacks;
+    int commits = 0;
+    callbacks.on_commit = [&](std::string_view) { ++commits; };
+    // The app queues focus/cursor context before starting the backend (the
+    // first frame is built and shown first). Keys must still pass through
+    // normally until the backend is active.
+    service.focus_client("early", callbacks);
+    service.set_cursor_rect(ime::ImeRect{12.0f, 34.0f, 1.0f, 16.0f});
+    service.set_surrounding_text(ime::ImeSurroundingText{"hey", 3, 3});
+    ime::ImeKeyEvent key;
+    key.key = 'A';
+    key.action = 1;
+    const ime::ImeKeyResult before = service.process_key_event(key);
+    check(!before.handled && !before.suppress_text,
+          "keys pass through normally before IME start");
+    std::string error;
+    check(service.start({}, &error), "deferred fake service starts");
+    auto* fake = service.fake_backend();
+    check(fake && fake->focus_in_count() == 1,
+          "active backend replays focus for a client queued before start");
+    check(fake && fake->last_cursor_rect() == ime::ImeRect{12.0f, 34.0f, 1.0f, 16.0f},
+          "active backend replays queued cursor rect");
+    check(fake && fake->last_surrounding_text().text == "hey" &&
+              fake->last_surrounding_text().cursor == 3,
+          "active backend replays queued surrounding text");
+    fake->emit_commit("ok");
+    check(service.poll() && commits == 1,
+          "composition events flow after deferred start");
+    service.stop();
+}
+
+#if !defined(_WIN32)
+void test_ibus_start_nonblocking() {
+    const std::string sock_path =
+        "/tmp/bamboo_ime_nb_" + std::to_string(::getpid()) + ".sock";
+    ::unlink(sock_path.c_str());
+    int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) {
+        std::printf("SKIP: ibus nonblocking (socket unavailable)\n");
+        return;
+    }
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    std::snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", sock_path.c_str());
+    const bool listening = ::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0 &&
+                           ::listen(fd, 1) == 0;
+    if (!listening) {
+        ::close(fd);
+        std::printf("SKIP: ibus nonblocking (bind failed)\n");
+        return;
+    }
+    ime::ImeConfig cfg = ime::ImeConfig::defaults();
+    cfg.backend = "ibus";
+    cfg.auto_order = {"none"};
+    cfg.ibus.address = "unix:path=" + sock_path;
+    cfg.ibus.connect_timeout_ms = 500;
+    cfg.ibus.call_timeout_ms = 50;
+    ime::IbusImeBackend backend;
+    std::string error;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ok = backend.start(cfg, {}, &error);
+    const auto t1 = std::chrono::steady_clock::now();
+    const double start_ms =
+        std::chrono::duration<double, std::milli>(t1 - t0).count();
+    if (!ok && error.find("not compiled") != std::string::npos) {
+        std::printf("SKIP: ibus nonblocking (no gio-2.0 build)\n");
+        ::close(fd);
+        ::unlink(sock_path.c_str());
+        return;
+    }
+    check(ok, "IBus start succeeds asynchronously for a reachable socket");
+    check(start_ms < 100.0, "IBus start returns without waiting for D-Bus setup");
+    check(backend.started() &&
+              (backend.state() == ime::ImeBackendState::Starting ||
+               backend.state() == ime::ImeBackendState::Active ||
+               backend.state() == ime::ImeBackendState::Failed),
+          "IBus backend is started/starting while connecting");
+    const auto t2 = std::chrono::steady_clock::now();
+    backend.stop();
+    const auto t3 = std::chrono::steady_clock::now();
+    const double stop_ms =
+        std::chrono::duration<double, std::milli>(t3 - t2).count();
+    check(stop_ms < 1000.0, "IBus stop cancels an in-flight connection promptly");
+    check(backend.state() == ime::ImeBackendState::Stopped,
+          "IBus backend is stopped after cancelling connect");
+    ::close(fd);
+    ::unlink(sock_path.c_str());
+}
+#endif
 
 // ── Keymap ──────────────────────────────────────────────────────────────────
 void test_keymap() {
@@ -975,6 +1075,19 @@ void test_ibus_smoke() {
         std::printf("SKIP: ibus runtime start failed: %s\n", error.c_str());
         return;
     }
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::milliseconds(2000);
+    while (service.backend_state() == ime::ImeBackendState::Starting &&
+           std::chrono::steady_clock::now() < deadline) {
+        (void)service.poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    (void)service.poll();
+    if (service.backend_state() != ime::ImeBackendState::Active) {
+        std::printf("SKIP: ibus runtime did not become active asynchronously\n");
+        service.stop();
+        return;
+    }
     check(service.started() && service.backend_name() == "ibus",
           "IBus backend starts and reports active");
     auto* ibus = service.ibus_backend();
@@ -1009,6 +1122,10 @@ void test_ibus_smoke() {
 
 int main() {
     test_config();
+    test_deferred_service_start();
+#if !defined(_WIN32)
+    test_ibus_start_nonblocking();
+#endif
     test_keymap();
     test_fake_service_contract();
     test_text_helpers();

@@ -299,10 +299,8 @@ void Canvas2D::emit_fill_geometry(PrimitiveKind kind, float x, float y, float w,
             push_primitive(std::move(p));
             return;
         }
-        const std::vector<CanvasPoint> local = ellipse_points(cx, cy, rx, ry);
-        std::vector<CanvasPoint> pts;
-        pts.reserve(local.size());
-        for (const CanvasPoint& pt : local) pts.push_back(transform_point(pt.x, pt.y));
+        std::vector<CanvasPoint> pts = ellipse_points(cx, cy, rx, ry);
+        for (CanvasPoint& pt : pts) pt = transform_point(pt.x, pt.y);
         Primitive p;
         p.kind = PrimitiveKind::Polygon;
         p.points = std::move(pts);
@@ -322,11 +320,9 @@ void Canvas2D::emit_fill_geometry(PrimitiveKind kind, float x, float y, float w,
             push_primitive(std::move(p));
             return;
         }
-        const std::vector<CanvasPoint> local =
+        std::vector<CanvasPoint> pts =
             rounded_rect_points(x, y, w, h, kind == PrimitiveKind::RoundRect ? radius : 0.0f);
-        std::vector<CanvasPoint> pts;
-        pts.reserve(local.size());
-        for (const CanvasPoint& pt : local) pts.push_back(transform_point(pt.x, pt.y));
+        for (CanvasPoint& pt : pts) pt = transform_point(pt.x, pt.y);
         Primitive p;
         p.kind = PrimitiveKind::Polygon;
         p.points = std::move(pts);
@@ -374,11 +370,11 @@ void Canvas2D::stroke_rect(float x, float y, float w, float h, float radius) {
         push_primitive(std::move(p));
         return;
     }
-    const std::vector<CanvasPoint> local = rounded_rect_points(x, y, w, h, radius);
+    std::vector<CanvasPoint> pts = rounded_rect_points(x, y, w, h, radius);
     Primitive p;
     p.kind = PrimitiveKind::Polyline;
-    p.points.reserve(local.size());
-    for (const CanvasPoint& pt : local) p.points.push_back(transform_point(pt.x, pt.y));
+    for (CanvasPoint& pt : pts) pt = transform_point(pt.x, pt.y);
+    p.points = std::move(pts);
     p.closed = true;
     p.has_stroke = true;
     p.stroke = stroke;
@@ -418,11 +414,11 @@ void Canvas2D::stroke_ellipse(float cx, float cy, float rx, float ry) {
         push_primitive(std::move(p));
         return;
     }
-    const std::vector<CanvasPoint> local = ellipse_points(cx, cy, rx, ry);
+    std::vector<CanvasPoint> pts = ellipse_points(cx, cy, rx, ry);
     Primitive p;
     p.kind = PrimitiveKind::Polyline;
-    p.points.reserve(local.size());
-    for (const CanvasPoint& pt : local) p.points.push_back(transform_point(pt.x, pt.y));
+    for (CanvasPoint& pt : pts) pt = transform_point(pt.x, pt.y);
+    p.points = std::move(pts);
     p.closed = true;
     p.has_stroke = true;
     p.stroke = stroke;

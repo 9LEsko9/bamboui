@@ -5701,6 +5701,18 @@ int App::run(const WindowOptions& options, const Theme& theme,
         state.pump_xi_events();
 #endif
         glfwPollEvents();
+        // IME is lazy: start the selected backend on the first editable/surface
+        // focus instead of at boot. Basic typing works before that, and apps
+        // with no text input never load optional IME libraries at all.
+        if (!ime_start_attempted) {
+            bool wants_ime = !state.m_focused_edit.empty();
+            if (!wants_ime && state.m_focused_surface != kInvalidNode &&
+                state.m_focused_surface < state.frame.node_count()) {
+                const Node& focus_node = state.frame.node(state.m_focused_surface);
+                wants_ime = focus_node.ime_enabled && focus_node.focusable;
+            }
+            if (wants_ime) start_ime();
+        }
         // Drain backend worker events (commit/preedit/candidates), keep the
         // active client/focus in sync and refresh surrounding/cursor context.
         if (state.m_ime.poll()) {
@@ -6431,11 +6443,10 @@ int App::run(const WindowOptions& options, const Theme& theme,
                 snap.peak_rss_kb = bench::peak_rss_kb();
                 bench::report(snap);
                 // App loaded and first frame presented: parse the remaining
-                // manifests and bring the IME backend up now, in the next
-                // idle iteration, so both stay off the startup path.
-                state.schedule_after(0.0f, [&state, &start_ime]() {
+                // manifests now, in the next idle iteration, so the analysis
+                // cost stays off the startup path (builders stay lazy).
+                state.schedule_after(0.0f, [&state]() {
                     state.m_components.preload_parsed();
-                    start_ime();
                 });
             }
         } else if (scrolling_now) {

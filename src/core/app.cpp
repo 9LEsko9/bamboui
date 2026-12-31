@@ -4127,16 +4127,27 @@ int App::run(const WindowOptions& options, const Theme& theme,
         const auto device_begin = std::chrono::steady_clock::now();
         bool ok = state.m_gpu.init_device(options.vsync);
         state.m_startup.gpu_device = elapsed_ms(device_begin);
+        // Start compiling the rect/text pipelines as soon as the device exists,
+        // before waiting for the native window/surface. The swapchain format
+        // is almost always BGRA8Unorm (and create_surface prefers it); if the
+        // real surface format differs we re-init with the actual format below.
+        const auto renderer_begin = std::chrono::steady_clock::now();
+        if (ok) {
+            ok = state.m_renderer.init(state.m_gpu.device, state.m_gpu.queue,
+                                       wgpu::TextureFormat::BGRA8Unorm,
+                                       state.m_gpu.instance);
+        }
+        state.m_startup.renderer = elapsed_ms(renderer_begin);
         gpu_native_ready.acquire();
         const auto surface_begin = std::chrono::steady_clock::now();
         if (ok && native_ok) ok = state.m_gpu.create_surface(native);
         state.m_startup.surface = elapsed_ms(surface_begin);
-        const auto renderer_begin = std::chrono::steady_clock::now();
-        if (ok) {
+        if (ok && state.m_gpu.format != wgpu::TextureFormat::BGRA8Unorm) {
+            const auto reinit_begin = std::chrono::steady_clock::now();
             ok = state.m_renderer.init(state.m_gpu.device, state.m_gpu.queue,
                                        state.m_gpu.format, state.m_gpu.instance);
+            state.m_startup.renderer += elapsed_ms(reinit_begin);
         }
-        state.m_startup.renderer = elapsed_ms(renderer_begin);
         gpu_init_ready = ok;
     });
 #endif

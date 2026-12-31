@@ -618,33 +618,24 @@ bool Renderer::init(wgpu::Device device, wgpu::Queue queue, wgpu::TextureFormat 
     m_gpu = std::make_shared<bamboo::gpu::Device>(bamboo::gpu::bridge::wrap_wgpu_device(m_instance, device, queue, format));
     m_gpu_pipelines = m_gpu ? m_gpu->create_pipeline_cache() : nullptr;
 
-    const bool use_spirv = std::getenv("BAMBOO_SPIRV") != nullptr;
+    m_use_spirv = std::getenv("BAMBOO_SPIRV") != nullptr;
     wgpu::ShaderModule rect_vs, rect_fs, text_vs, text_fs;
-    wgpu::ShaderModule image_vs, image_fs, tri_vs, tri_fs;
-    if (use_spirv) {
+    if (m_use_spirv) {
         // Tint emits one entry point per binary, so SPIR-V needs two modules.
         rect_vs = make_spirv(device, kRectVsSPIRV, sizeof(kRectVsSPIRV), "bamboo rect vs");
         rect_fs = make_spirv(device, kRectFsSPIRV, sizeof(kRectFsSPIRV), "bamboo rect fs");
         text_vs = make_spirv(device, kTextVsSPIRV, sizeof(kTextVsSPIRV), "bamboo text vs");
         text_fs = make_spirv(device, kTextFsSPIRV, sizeof(kTextFsSPIRV), "bamboo text fs");
-        image_vs = make_spirv(device, kImageVsSPIRV, sizeof(kImageVsSPIRV), "bamboo image vs");
-        image_fs = make_spirv(device, kImageFsSPIRV, sizeof(kImageFsSPIRV), "bamboo image fs");
-        tri_vs = make_spirv(device, kTriVsSPIRV, sizeof(kTriVsSPIRV), "bamboo tri vs");
-        tri_fs = make_spirv(device, kTriFsSPIRV, sizeof(kTriFsSPIRV), "bamboo tri fs");
-        bench::counters().gpu_shader_modules += 8;
+        bench::counters().gpu_shader_modules += 4;
     } else {
         // WGSL modules carry both entry points: one compile per shader instead
         // of two. This is the default path and a measurable startup saving.
         rect_vs = rect_fs = make_wgsl(device, kRectWGSL, "bamboo rect");
         text_vs = text_fs = make_wgsl(device, kTextWGSL, "bamboo text");
-        image_vs = image_fs = make_wgsl(device, kImageWGSL, "bamboo image");
-        tri_vs = tri_fs = make_wgsl(device, kTriWGSL, "bamboo tri");
-        bench::counters().gpu_shader_modules += 4;
+        bench::counters().gpu_shader_modules += 2;
     }
     m_rect_shader = rect_vs;
     m_text_shader = text_vs;
-    m_image_shader = image_vs;
-    m_tri_shader = tri_vs;
 
     // ── rect bind group layout ──────────────────────────────────────────────
     wgpu::BindGroupLayoutEntry rect_entries[2]{};
@@ -748,9 +739,8 @@ bool Renderer::init(wgpu::Device device, wgpu::Queue queue, wgpu::TextureFormat 
     tri_pl.bindGroupLayouts = &m_tri_layout;
     m_tri_pipeline_layout = device.CreatePipelineLayout(&tri_pl);
 
-    // Instanced analytic-AA shapes: shared WGSL contract (uniforms + storage).
-    m_aa_shader = make_wgsl(device, bamboo::assets::builtin_instanced_shapes_wgsl().data(),
-                            "bamboo instanced shapes");
+    // Instanced analytic-AA shapes: layout is cheap; the shader module and
+    // pipeline compile lazily in ensure_aa_pipeline() on first use.
     {
         wgpu::BindGroupLayoutEntry aa_entries[2]{};
         aa_entries[0].binding = 0;
@@ -769,80 +759,7 @@ bool Renderer::init(wgpu::Device device, wgpu::Queue queue, wgpu::TextureFormat 
         aa_pl.bindGroupLayouts = &m_aa_layout;
         wgpu::PipelineLayoutDescriptor keep{aa_pl};
         m_aa_pipeline_layout = device.CreatePipelineLayout(&keep);
-        wgpu::BlendState aa_blend{};
-        aa_blend.color.operation = wgpu::BlendOperation::Add;
-        aa_blend.color.srcFactor = wgpu::BlendFactor::One;
-        aa_blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-        aa_blend.alpha.operation = wgpu::BlendOperation::Add;
-        aa_blend.alpha.srcFactor = wgpu::BlendFactor::One;
-        aa_blend.alpha.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-        wgpu::ColorTargetState aa_target{};
-        aa_target.format = format;
-        aa_target.blend = &aa_blend;
-        aa_target.writeMask = wgpu::ColorWriteMask::All;
-        wgpu::FragmentState aa_fs{};
-        aa_fs.module = m_aa_shader;
-        aa_fs.entryPoint = "fs_main";
-        aa_fs.targetCount = 1;
-        aa_fs.targets = &aa_target;
-        wgpu::RenderPipelineDescriptor aa_desc{};
-        aa_desc.label = "bamboo instanced shapes pipeline";
-        aa_desc.layout = m_aa_pipeline_layout;
-        aa_desc.vertex.module = m_aa_shader;
-        aa_desc.vertex.entryPoint = "vs_main";
-        aa_desc.vertex.bufferCount = 0;
-        aa_desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-        aa_desc.multisample.count = 1;
-        aa_desc.fragment = &aa_fs;
-        m_aa_pipeline = device.CreateRenderPipeline(&aa_desc);
     }
-
-    // tri pipeline (vertex buffer: pos float2 + color float4)
-    {
-        wgpu::VertexAttribute attrs[3]{};
-        attrs[0].format = wgpu::VertexFormat::Float32x2;
-        attrs[0].offset = 0;
-        attrs[0].shaderLocation = 0;
-        attrs[1].format = wgpu::VertexFormat::Float32x4;
-        attrs[1].offset = 8;
-        attrs[1].shaderLocation = 1;
-        attrs[2].format = wgpu::VertexFormat::Float32x3;
-        attrs[2].offset = 24;
-        attrs[2].shaderLocation = 2;
-        wgpu::VertexBufferLayout vbl{};
-        vbl.arrayStride = 36;
-        vbl.stepMode = wgpu::VertexStepMode::Vertex;
-        vbl.attributeCount = 3;
-        vbl.attributes = attrs;
-        wgpu::BlendState blend{};
-        blend.color.operation = wgpu::BlendOperation::Add;
-        blend.color.srcFactor = wgpu::BlendFactor::One;
-        blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-        blend.alpha.operation = wgpu::BlendOperation::Add;
-        blend.alpha.srcFactor = wgpu::BlendFactor::One;
-        blend.alpha.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-        wgpu::ColorTargetState target{};
-        target.format = format;
-        target.blend = &blend;
-        target.writeMask = wgpu::ColorWriteMask::All;
-        wgpu::FragmentState fs{};
-        fs.module = tri_fs;
-        fs.entryPoint = "fs_main";
-        fs.targetCount = 1;
-        fs.targets = &target;
-        wgpu::RenderPipelineDescriptor desc{};
-        desc.label = "bamboo tri pipeline";
-        desc.layout = m_tri_pipeline_layout;
-        desc.vertex.module = tri_vs;
-        desc.vertex.entryPoint = "vs_main";
-        desc.vertex.bufferCount = 1;
-        desc.vertex.buffers = &vbl;
-        desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-        desc.multisample.count = 1;
-        desc.fragment = &fs;
-        m_tri_pipeline = device.CreateRenderPipeline(&desc);
-    }
-
 
     m_rect_pipeline = make_pipeline(device, rect_vs, rect_fs, m_rect_pipeline_layout, format,
                                     true, "bamboo rect pipeline");
@@ -851,8 +768,6 @@ bool Renderer::init(wgpu::Device device, wgpu::Queue queue, wgpu::TextureFormat 
                       "bamboo rect opaque pipeline");
     m_text_pipeline = make_pipeline(device, text_vs, text_fs, m_text_pipeline_layout, format,
                                     true, "bamboo text pipeline");
-    m_image_pipeline = make_pipeline(device, image_vs, image_fs, m_image_pipeline_layout,
-                                     format, true, "bamboo image pipeline");
 
     // ── global uniform ──────────────────────────────────────────────────────
     wgpu::BufferDescriptor uniform_desc{};
@@ -914,11 +829,131 @@ bool Renderer::init(wgpu::Device device, wgpu::Queue queue, wgpu::TextureFormat 
     m_rasters.reserve(64);
     m_raster_images.reserve(64);
 
-    // Effect pipelines (blur/vibrancy/grain/beam/pyramid/composite) are
-    // created lazily by ensure_effect_pipelines() on the first effect or
-    // partial-blit fallback, so a plain app start does not compile them.
-    return bool(m_rect_pipeline) && bool(m_rect_opaque_pipeline) && bool(m_text_pipeline) &&
-           bool(m_image_pipeline) && bool(m_tri_pipeline) && bool(m_aa_pipeline);
+    // Image/triangle/AA and effect pipelines are created lazily on first use,
+    // so a plain rect+text UI (the common startup path) does not compile them.
+    return bool(m_rect_pipeline) && bool(m_rect_opaque_pipeline) && bool(m_text_pipeline);
+}
+
+bool Renderer::ensure_image_pipeline() {
+    if (m_image_pipeline) return true;
+    if (!m_image_shader) {
+        if (m_use_spirv) {
+            m_image_shader = make_spirv(m_device, kImageVsSPIRV, sizeof(kImageVsSPIRV),
+                                        "bamboo image vs");
+            m_image_fs_shader = make_spirv(m_device, kImageFsSPIRV, sizeof(kImageFsSPIRV),
+                                           "bamboo image fs");
+            bench::counters().gpu_shader_modules += 2;
+        } else {
+            m_image_shader = make_wgsl(m_device, kImageWGSL, "bamboo image");
+            m_image_fs_shader = m_image_shader;
+            bench::counters().gpu_shader_modules += 1;
+        }
+    }
+    m_image_pipeline =
+        make_pipeline(m_device, m_image_shader, m_image_fs_shader, m_image_pipeline_layout,
+                      m_format, true, "bamboo image pipeline");
+    if (!m_image_pipeline) BAMBOO_ERROR("Renderer: image pipeline creation failed");
+    return bool(m_image_pipeline);
+}
+
+bool Renderer::ensure_tri_pipeline() {
+    if (m_tri_pipeline) return true;
+    if (!m_tri_shader) {
+        if (m_use_spirv) {
+            m_tri_shader = make_spirv(m_device, kTriVsSPIRV, sizeof(kTriVsSPIRV),
+                                      "bamboo tri vs");
+            m_tri_fs_shader = make_spirv(m_device, kTriFsSPIRV, sizeof(kTriFsSPIRV),
+                                         "bamboo tri fs");
+            bench::counters().gpu_shader_modules += 2;
+        } else {
+            m_tri_shader = make_wgsl(m_device, kTriWGSL, "bamboo tri");
+            m_tri_fs_shader = m_tri_shader;
+            bench::counters().gpu_shader_modules += 1;
+        }
+    }
+    // tri pipeline (vertex buffer: pos float2 + color float4)
+    wgpu::VertexAttribute attrs[3]{};
+    attrs[0].format = wgpu::VertexFormat::Float32x2;
+    attrs[0].offset = 0;
+    attrs[0].shaderLocation = 0;
+    attrs[1].format = wgpu::VertexFormat::Float32x4;
+    attrs[1].offset = 8;
+    attrs[1].shaderLocation = 1;
+    attrs[2].format = wgpu::VertexFormat::Float32x3;
+    attrs[2].offset = 24;
+    attrs[2].shaderLocation = 2;
+    wgpu::VertexBufferLayout vbl{};
+    vbl.arrayStride = 36;
+    vbl.stepMode = wgpu::VertexStepMode::Vertex;
+    vbl.attributeCount = 3;
+    vbl.attributes = attrs;
+    wgpu::BlendState blend{};
+    blend.color.operation = wgpu::BlendOperation::Add;
+    blend.color.srcFactor = wgpu::BlendFactor::One;
+    blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+    blend.alpha.operation = wgpu::BlendOperation::Add;
+    blend.alpha.srcFactor = wgpu::BlendFactor::One;
+    blend.alpha.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+    wgpu::ColorTargetState target{};
+    target.format = m_format;
+    target.blend = &blend;
+    target.writeMask = wgpu::ColorWriteMask::All;
+    wgpu::FragmentState fs{};
+    fs.module = m_tri_fs_shader;
+    fs.entryPoint = "fs_main";
+    fs.targetCount = 1;
+    fs.targets = &target;
+    wgpu::RenderPipelineDescriptor desc{};
+    desc.label = "bamboo tri pipeline";
+    desc.layout = m_tri_pipeline_layout;
+    desc.vertex.module = m_tri_shader;
+    desc.vertex.entryPoint = "vs_main";
+    desc.vertex.bufferCount = 1;
+    desc.vertex.buffers = &vbl;
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    desc.multisample.count = 1;
+    desc.fragment = &fs;
+    m_tri_pipeline = m_device.CreateRenderPipeline(&desc);
+    if (!m_tri_pipeline) BAMBOO_ERROR("Renderer: tri pipeline creation failed");
+    return bool(m_tri_pipeline);
+}
+
+bool Renderer::ensure_aa_pipeline() {
+    if (m_aa_pipeline) return true;
+    if (!m_aa_shader) {
+        m_aa_shader = make_wgsl(m_device,
+                                bamboo::assets::builtin_instanced_shapes_wgsl().data(),
+                                "bamboo instanced shapes");
+        bench::counters().gpu_shader_modules += 1;
+    }
+    wgpu::BlendState aa_blend{};
+    aa_blend.color.operation = wgpu::BlendOperation::Add;
+    aa_blend.color.srcFactor = wgpu::BlendFactor::One;
+    aa_blend.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+    aa_blend.alpha.operation = wgpu::BlendOperation::Add;
+    aa_blend.alpha.srcFactor = wgpu::BlendFactor::One;
+    aa_blend.alpha.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+    wgpu::ColorTargetState aa_target{};
+    aa_target.format = m_format;
+    aa_target.blend = &aa_blend;
+    aa_target.writeMask = wgpu::ColorWriteMask::All;
+    wgpu::FragmentState aa_fs{};
+    aa_fs.module = m_aa_shader;
+    aa_fs.entryPoint = "fs_main";
+    aa_fs.targetCount = 1;
+    aa_fs.targets = &aa_target;
+    wgpu::RenderPipelineDescriptor aa_desc{};
+    aa_desc.label = "bamboo instanced shapes pipeline";
+    aa_desc.layout = m_aa_pipeline_layout;
+    aa_desc.vertex.module = m_aa_shader;
+    aa_desc.vertex.entryPoint = "vs_main";
+    aa_desc.vertex.bufferCount = 0;
+    aa_desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+    aa_desc.multisample.count = 1;
+    aa_desc.fragment = &aa_fs;
+    m_aa_pipeline = m_device.CreateRenderPipeline(&aa_desc);
+    if (!m_aa_pipeline) BAMBOO_ERROR("Renderer: AA pipeline creation failed");
+    return bool(m_aa_pipeline);
 }
 
 bool Renderer::ensure_icon_atlas() {
@@ -4876,6 +4911,18 @@ void Renderer::render(const Frame& frame, const Theme& theme, const wgpu::Textur
         desc.entries = entries;
         return m_device.CreateBindGroup(&desc);
     };
+
+    bool need_image_pipeline = false;
+    bool need_tri_pipeline = false;
+    bool need_aa_pipeline = false;
+    for (const Group& group : groups) {
+        if (group.icon_count > 0 || group.raster_count > 0) need_image_pipeline = true;
+        if (group.tri_count > 0) need_tri_pipeline = true;
+        if (group.aa_count > 0) need_aa_pipeline = true;
+    }
+    if (need_image_pipeline && !ensure_image_pipeline()) return;
+    if (need_tri_pipeline && !ensure_tri_pipeline()) return;
+    if (need_aa_pipeline && !ensure_aa_pipeline()) return;
 
     wgpu::CommandEncoder encoder = m_device.CreateCommandEncoder();
 

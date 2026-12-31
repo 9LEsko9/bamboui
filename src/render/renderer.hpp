@@ -290,6 +290,12 @@ private:
     // EffectKind, dispatched generically at encode time by execute_effect_op.
     void init_blur_pipelines(const wgpu::Device& device, wgpu::TextureFormat format);
     void ensure_effect_pipelines();
+    // Image, triangle and instanced-AA pipelines are compiled on first use:
+    // a plain rect+text UI never pays for their shader/pipeline compilation.
+    bool ensure_image_pipeline();
+    bool ensure_tri_pipeline();
+    bool ensure_aa_pipeline();
+    bool m_use_spirv = false;
     bool m_effect_pipelines_ready = false;
     void execute_effect_op(const BlurOp& op, wgpu::CommandEncoder& encoder,
                            const wgpu::BindGroup& globals_bg, float scale);
@@ -346,6 +352,7 @@ private:
     wgpu::ShaderModule m_rect_shader;
     wgpu::ShaderModule m_text_shader;
     wgpu::ShaderModule m_image_shader;
+    wgpu::ShaderModule m_image_fs_shader;
     wgpu::BindGroupLayout m_rect_layout;
     wgpu::BindGroupLayout m_text_layout;
     wgpu::BindGroupLayout m_image_layout;
@@ -360,6 +367,7 @@ private:
     wgpu::RenderPipeline m_image_pipeline;
 
     wgpu::ShaderModule m_tri_shader;
+    wgpu::ShaderModule m_tri_fs_shader;
     wgpu::BindGroupLayout m_tri_layout;
     wgpu::PipelineLayout m_tri_pipeline_layout;
     wgpu::RenderPipeline m_tri_pipeline;

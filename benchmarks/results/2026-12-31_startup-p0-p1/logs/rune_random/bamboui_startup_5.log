@@ -1,0 +1,3 @@
+MESA-INTEL: warning: Ivy Bridge Vulkan support is incomplete
+FIRST_RENDER_US 63435
+[bamboo INFO ] Startup: cpu_first ok=1 total=25.87 paint=3.92 raster=10.77 present=7.41

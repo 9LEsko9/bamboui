@@ -1,0 +1,851 @@
+{
+ "scene": "deep",
+ "order": [
+  [
+   0,
+   "baseline",
+   132.329,
+   141.573
+  ],
+  [
+   0,
+   "current",
+   153.733,
+   168.358
+  ],
+  [
+   1,
+   "current",
+   112.785,
+   122.814
+  ],
+  [
+   1,
+   "baseline",
+   140.189,
+   147.068
+  ],
+  [
+   2,
+   "baseline",
+   133.675,
+   142.348
+  ],
+  [
+   2,
+   "current",
+   119.566,
+   131.878
+  ],
+  [
+   3,
+   "current",
+   106.461,
+   112.34
+  ],
+  [
+   3,
+   "baseline",
+   147.237,
+   154.032
+  ],
+  [
+   4,
+   "baseline",
+   133.501,
+   145.904
+  ],
+  [
+   4,
+   "current",
+   124.62,
+   136.218
+  ],
+  [
+   5,
+   "current",
+   121.232,
+   129.331
+  ],
+  [
+   5,
+   "baseline",
+   135.515,
+   142.154
+  ],
+  [
+   6,
+   "baseline",
+   125.049,
+   134.208
+  ],
+  [
+   6,
+   "current",
+   144.726,
+   160.66
+  ],
+  [
+   7,
+   "current",
+   115.369,
+   127.158
+  ],
+  [
+   7,
+   "baseline",
+   144.995,
+   152.312
+  ],
+  [
+   8,
+   "baseline",
+   141.016,
+   147.274
+  ],
+  [
+   8,
+   "current",
+   105.746,
+   116.353
+  ],
+  [
+   9,
+   "current",
+   101.64,
+   114.996
+  ],
+  [
+   9,
+   "baseline",
+   206.299,
+   214.057
+  ],
+  [
+   10,
+   "baseline",
+   147.991,
+   154.711
+  ],
+  [
+   10,
+   "current",
+   131.762,
+   141.879
+  ],
+  [
+   11,
+   "current",
+   130.208,
+   143.271
+  ],
+  [
+   11,
+   "baseline",
+   134.41,
+   142.012
+  ]
+ ],
+ "rows": {
+  "baseline": [
+   {
+    "run": 0,
+    "spawn_to_visible_ms": 132.329,
+    "spawn_to_mapped_ms": 132.329,
+    "spawn_to_first_content_ms": 141.573,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 55,
+     "dominant_fraction": 0.1084,
+     "luminance_range": 209,
+     "capture_ms": 18.015
+    },
+    "first_render_us": 47181,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 0
+   },
+   {
+    "run": 1,
+    "spawn_to_visible_ms": 140.189,
+    "spawn_to_mapped_ms": 140.189,
+    "spawn_to_first_content_ms": 147.068,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 13.179
+    },
+    "first_render_us": 48607,
+    "startup_cpu_s_until_visible": 0.14,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 1
+   },
+   {
+    "run": 2,
+    "spawn_to_visible_ms": 133.675,
+    "spawn_to_mapped_ms": 133.675,
+    "spawn_to_first_content_ms": 142.348,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 71,
+     "dominant_fraction": 0.0956,
+     "luminance_range": 211,
+     "capture_ms": 16.886
+    },
+    "first_render_us": 42841,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 2
+   },
+   {
+    "run": 3,
+    "spawn_to_visible_ms": 147.237,
+    "spawn_to_mapped_ms": 147.237,
+    "spawn_to_first_content_ms": 154.032,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 13.124
+    },
+    "first_render_us": 48807,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 3
+   },
+   {
+    "run": 4,
+    "spawn_to_visible_ms": 133.501,
+    "spawn_to_mapped_ms": 133.501,
+    "spawn_to_first_content_ms": 145.904,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 71,
+     "dominant_fraction": 0.1064,
+     "luminance_range": 248,
+     "capture_ms": 24.369
+    },
+    "first_render_us": 38848,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 4
+   },
+   {
+    "run": 5,
+    "spawn_to_visible_ms": 135.515,
+    "spawn_to_mapped_ms": 135.515,
+    "spawn_to_first_content_ms": 142.154,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 12.71
+    },
+    "first_render_us": 46801,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 5
+   },
+   {
+    "run": 6,
+    "spawn_to_visible_ms": 125.049,
+    "spawn_to_mapped_ms": 125.049,
+    "spawn_to_first_content_ms": 134.208,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 71,
+     "dominant_fraction": 0.106,
+     "luminance_range": 248,
+     "capture_ms": 17.917
+    },
+    "first_render_us": 43323,
+    "startup_cpu_s_until_visible": 0.12,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 6
+   },
+   {
+    "run": 7,
+    "spawn_to_visible_ms": 144.995,
+    "spawn_to_mapped_ms": 144.995,
+    "spawn_to_first_content_ms": 152.312,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 14.016
+    },
+    "first_render_us": 46970,
+    "startup_cpu_s_until_visible": 0.14,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 7
+   },
+   {
+    "run": 8,
+    "spawn_to_visible_ms": 141.016,
+    "spawn_to_mapped_ms": 141.016,
+    "spawn_to_first_content_ms": 147.274,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 71,
+     "dominant_fraction": 0.0956,
+     "luminance_range": 211,
+     "capture_ms": 12.093
+    },
+    "first_render_us": 48244,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 8
+   },
+   {
+    "run": 9,
+    "spawn_to_visible_ms": 206.299,
+    "spawn_to_mapped_ms": 206.299,
+    "spawn_to_first_content_ms": 214.057,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 70,
+     "dominant_fraction": 0.1048,
+     "luminance_range": 248,
+     "capture_ms": 15.109
+    },
+    "first_render_us": 43129,
+    "startup_cpu_s_until_visible": 0.21,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 9
+   },
+   {
+    "run": 10,
+    "spawn_to_visible_ms": 147.991,
+    "spawn_to_mapped_ms": 147.991,
+    "spawn_to_first_content_ms": 154.711,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 71,
+     "dominant_fraction": 0.0956,
+     "luminance_range": 211,
+     "capture_ms": 12.962
+    },
+    "first_render_us": 48823,
+    "startup_cpu_s_until_visible": 0.15,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 10
+   },
+   {
+    "run": 11,
+    "spawn_to_visible_ms": 134.41,
+    "spawn_to_mapped_ms": 134.41,
+    "spawn_to_first_content_ms": 142.012,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 64,
+     "dominant_fraction": 0.1012,
+     "luminance_range": 205,
+     "capture_ms": 14.755
+    },
+    "first_render_us": 41606,
+    "startup_cpu_s_until_visible": 0.14,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 11
+   }
+  ],
+  "current": [
+   {
+    "run": 0,
+    "spawn_to_visible_ms": 153.733,
+    "spawn_to_mapped_ms": 153.733,
+    "spawn_to_first_content_ms": 168.358,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 28.784
+    },
+    "first_render_us": 51611,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 0
+   },
+   {
+    "run": 1,
+    "spawn_to_visible_ms": 112.785,
+    "spawn_to_mapped_ms": 112.785,
+    "spawn_to_first_content_ms": 122.814,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 19.649
+    },
+    "first_render_us": 39904,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 1
+   },
+   {
+    "run": 2,
+    "spawn_to_visible_ms": 119.566,
+    "spawn_to_mapped_ms": 119.566,
+    "spawn_to_first_content_ms": 131.878,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 24.151
+    },
+    "first_render_us": 41043,
+    "startup_cpu_s_until_visible": 0.11,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 2
+   },
+   {
+    "run": 3,
+    "spawn_to_visible_ms": 106.461,
+    "spawn_to_mapped_ms": 106.461,
+    "spawn_to_first_content_ms": 112.34,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 11.256
+    },
+    "first_render_us": 23844,
+    "startup_cpu_s_until_visible": 0.12,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 3
+   },
+   {
+    "run": 4,
+    "spawn_to_visible_ms": 124.62,
+    "spawn_to_mapped_ms": 124.62,
+    "spawn_to_first_content_ms": 136.218,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 22.617
+    },
+    "first_render_us": 42243,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 4
+   },
+   {
+    "run": 5,
+    "spawn_to_visible_ms": 121.232,
+    "spawn_to_mapped_ms": 121.232,
+    "spawn_to_first_content_ms": 129.331,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 15.788
+    },
+    "first_render_us": 36353,
+    "startup_cpu_s_until_visible": 0.12,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 5
+   },
+   {
+    "run": 6,
+    "spawn_to_visible_ms": 144.726,
+    "spawn_to_mapped_ms": 144.726,
+    "spawn_to_first_content_ms": 160.66,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 31.401
+    },
+    "first_render_us": 44273,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 6
+   },
+   {
+    "run": 7,
+    "spawn_to_visible_ms": 115.369,
+    "spawn_to_mapped_ms": 115.369,
+    "spawn_to_first_content_ms": 127.158,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 22.982
+    },
+    "first_render_us": 41278,
+    "startup_cpu_s_until_visible": 0.11,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 7
+   },
+   {
+    "run": 8,
+    "spawn_to_visible_ms": 105.746,
+    "spawn_to_mapped_ms": 105.746,
+    "spawn_to_first_content_ms": 116.353,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 20.813
+    },
+    "first_render_us": 30302,
+    "startup_cpu_s_until_visible": 0.13,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 8
+   },
+   {
+    "run": 9,
+    "spawn_to_visible_ms": 101.64,
+    "spawn_to_mapped_ms": 101.64,
+    "spawn_to_first_content_ms": 114.996,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 26.269
+    },
+    "first_render_us": 30249,
+    "startup_cpu_s_until_visible": 0.12,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 9
+   },
+   {
+    "run": 10,
+    "spawn_to_visible_ms": 131.762,
+    "spawn_to_mapped_ms": 131.762,
+    "spawn_to_first_content_ms": 141.879,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 19.629
+    },
+    "first_render_us": 36548,
+    "startup_cpu_s_until_visible": 0.12,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 10
+   },
+   {
+    "run": 11,
+    "spawn_to_visible_ms": 130.208,
+    "spawn_to_mapped_ms": 130.208,
+    "spawn_to_first_content_ms": 143.271,
+    "first_content_seen": true,
+    "first_content_attempts": 1,
+    "first_content_stats": {
+     "width": 1080,
+     "height": 760,
+     "samples": 2499,
+     "distinct_colors": 40,
+     "dominant_fraction": 0.5966,
+     "luminance_range": 224,
+     "capture_ms": 25.754
+    },
+    "first_render_us": 52043,
+    "startup_cpu_s_until_visible": 0.11,
+    "windows": [
+     [
+      79691787,
+      1080,
+      760,
+      2
+     ]
+    ],
+    "backend_log": null,
+    "pair": 11
+   }
+  ]
+ }
+}

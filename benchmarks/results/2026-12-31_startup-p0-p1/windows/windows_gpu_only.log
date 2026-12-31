@@ -1,0 +1,3 @@
+FIRST_RENDER_US 163716
+[bamboo INFO ] Startup: 733.2 ms (total 733.8) · glfw 159.5 · text 2.1 · components 0.4 · build 1.9 · layout 6.0 · gpu 94.7 (device 134.5 ∥ surface 14.3 · pipelines 62.8) · draw 139.9 · present 1.2 · gpu_wait 94.7 · ime 0.0 · show 30.0 · cpu_first 0.0 (paint 0.0 raster 0.0 present 0.0)
+[bamboo INFO ] Startup: marks entry=0.54 worker_start=58.28 glfw_init=70.36 window_created=129.75 text=162.29 components=162.72 ime_start_begin=0.00 ime_start_end=0.00 build=166.13 layout=176.60 gpu_wait_begin=176.67 gpu_wait_end=271.37 draw_begin=271.37 draw_end=411.32 present=411.32 show_begin=130.01 show_end=159.99 after_present=733.75

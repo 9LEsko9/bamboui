@@ -440,6 +440,23 @@ without hiding which pixels are on screen:
   wait for submitted work + DWM composition before removing the cloak, then
   activate the window and warm the keyboard layout on a helper thread.
 
+### Measured results (2026-12-31, Linux X11 + Windows VM)
+
+Paired alternating A/B against the pre-change baseline (`b37028e`) on the
+same harness: spawn→first real content improved 144.6 → 126.2 ms (−12.7%)
+random and 146.5 → 130.6 ms (−10.9%) deep; spawn→mapped improved 13.3% and
+12.7%; `FIRST_RENDER_US` improved 18.8% and 13.6%. Against Rune in paired
+runs, first content was 118.5 vs 162.6 ms (random, −27.1%) and 123.9 vs
+151.7 ms (deep, −18.3%), while Rune's window maps blank earlier. Idle RSS
+dropped 43.0 → 26.3 MiB (random) and 43.5 → 26.8 MiB (deep); animated RSS
+46.1 → 32.0 / 49.5 → 32.0 MiB. `libbamboo.so` went 34.57 → 27.89 MB
+(−19.3%), dynamic exports 20,791 → 2,980, and `DT_NEEDED` no longer
+includes OpenSSL, ICU or GIO. CPU-first matched the GPU frame exactly
+(0 pixel diff, random/deep) and was validated on a real Windows 11 IoT LTSC
+VM (DWM cloak removal with real content, GPU-only `wait_presented` path and
+maximize redraw). Opt-in `BAMBOO_LTO=ON` further cut first render 43.7 → 30.3 ms and lib size −10.2%, and RELR shrank the lib 2.6% with neutral startup; RELR is not adopted by default (glibc ≥2.36) and LTO stays opt-in OFF. Raw data, logs, screenshots and the full report:
+[benchmarks/results/2026-12-31_startup-p0-p1](../../../benchmarks/results/2026-12-31_startup-p0-p1/README.md).
+
 ## Next steps
 
 - [Devtools](devtools.md) — inspect the tree the benchmark measured.

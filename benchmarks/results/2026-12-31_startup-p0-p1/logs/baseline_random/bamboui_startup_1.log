@@ -1,0 +1,3 @@
+MESA-INTEL: warning: Ivy Bridge Vulkan support is incomplete
+FIRST_RENDER_US 125887
+[bamboo INFO ] Startup: 248.9 ms (total 248.9) · glfw 92.8 · text 7.4 · components 0.2 · build 2.5 · layout 12.9 · gpu 38.5 (device 62.2 ∥ surface 17.4 · pipelines 68.7) · draw 30.8

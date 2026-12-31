@@ -1,0 +1,19 @@
+{
+  "scene": "deep",
+  "spawn_to_mapped_ms": 90.216,
+  "spawn_to_first_content_ms": 118.629,
+  "first_content_stats": {
+    "width": 1080,
+    "height": 760,
+    "samples": 2499,
+    "distinct_colors": 40,
+    "dominant_fraction": 0.5966,
+    "luminance_range": 224
+  },
+  "first_vs_final_mean_abs_diff": 0.0,
+  "first_vs_final_max_diff": 0,
+  "first_vs_final_fraction_pixels_over_8": 0.0,
+  "startup_lines": [
+    "[bamboo INFO ] Startup: 110.8 ms (total 111.5) \u00b7 glfw 15.9 \u00b7 text 9.8 \u00b7 components 1.0 \u00b7 build 1.5 \u00b7 layout 5.6 \u00b7 gpu 19.0 (device 36.5 \u2225 surface 3.8 \u00b7 pipelines 41.7) \u00b7 draw 28.1 \u00b7 present 0.4 \u00b7 gpu_wait 19.0 \u00b7 ime 0.0 \u00b7 show 0.1 \u00b7 cpu_first 24.9 (paint 1.8 raster 12.5 present 7.1)"
+  ]
+}

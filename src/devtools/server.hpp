@@ -34,7 +34,7 @@ namespace bamboo::devtools::detail {
 
 class Server {
 public:
-    Server() = default;
+    explicit Server(std::string token) : m_token(std::move(token)) {}
     ~Server();
     Server(const Server&) = delete;
     Server& operator=(const Server&) = delete;
@@ -59,6 +59,7 @@ public:
 private:
     void run();
 
+    std::string m_token;
     std::atomic<int> m_listen{-1};
     int m_port = 0;
     int m_client = -1;

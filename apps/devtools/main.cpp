@@ -32,17 +32,20 @@
 
 int main(int argc, char** argv) {
     int port = 0;
+    const char* token = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (std::strncmp(argv[i], "--port=", 7) == 0) {
             port = std::atoi(argv[i] + 7);
+        } else if (std::strncmp(argv[i], "--token=", 8) == 0) {
+            token = argv[i] + 8;
         }
     }
-    if (port <= 0) {
-        std::fprintf(stderr, "bamboo_devtools: --port=<n> is required\n");
+    if (port <= 0 || token == nullptr || *token == '\0') {
+        std::fprintf(stderr, "bamboo_devtools: --port=<n> and --token=<value> are required\n");
         return 2;
     }
 
-    devtools_app::client().connect(port);
+    devtools_app::client().connect(port, token);
 
     bamboo::WindowOptions options;
     options.title = "BamboUI · devtools";

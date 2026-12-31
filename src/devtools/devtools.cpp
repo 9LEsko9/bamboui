@@ -30,7 +30,9 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <random>
 #include <string>
+#include <string_view>
 #include <thread>
 
 #if defined(__unix__) || defined(__APPLE__)
@@ -50,6 +52,22 @@ double g_last_publish = 0.0;
 double now_seconds() {
     using clock = std::chrono::steady_clock;
     return std::chrono::duration<double>(clock::now().time_since_epoch()).count();
+}
+
+std::string capability_token() {
+    try {
+        std::random_device random;
+        std::string token;
+        token.reserve(64);
+        for (int i = 0; i < 8; ++i) {
+            char part[9];
+            std::snprintf(part, sizeof(part), "%08x", random());
+            token += part;
+        }
+        return token;
+    } catch (...) {
+        return {};
+    }
 }
 
 // ── snapshot serialization ─────────────────────────────────────────────────
@@ -105,7 +123,7 @@ std::filesystem::path devtools_binary() {
     return {};
 }
 
-bool spawn_window(int port) {
+bool spawn_window(int port, std::string_view token) {
 #if defined(__unix__) || defined(__APPLE__)
     static bool ignore_pipe = false;
     if (!ignore_pipe) {
@@ -114,6 +132,7 @@ bool spawn_window(int port) {
     }
     const std::filesystem::path binary = devtools_binary();
     const std::string port_argument = "--port=" + std::to_string(port);
+    const std::string token_argument = "--token=" + std::string(token);
     const pid_t pid = ::fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -135,9 +154,11 @@ bool spawn_window(int port) {
         }
         if (!binary.empty()) {
             ::execl(binary.c_str(), "bamboo_devtools", port_argument.c_str(),
+                    token_argument.c_str(),
                     static_cast<char*>(nullptr));
         }
         ::execlp("bamboo_devtools", "bamboo_devtools", port_argument.c_str(),
+                 token_argument.c_str(),
                  static_cast<char*>(nullptr));
         ::_exit(127);
     }
@@ -146,6 +167,7 @@ bool spawn_window(int port) {
     return true;
 #else
     (void)port;
+    (void)token;
     return false;
 #endif
 }
@@ -172,14 +194,19 @@ void set_layout_overlay(bool on) { detail::set_layout_overlay(on, true); }
 
 bool open() {
     if (g_server) return true;
-    auto server = std::make_unique<detail::Server>();
+    const std::string token = capability_token();
+    if (token.empty()) {
+        BAMBOO_WARN("devtools: could not generate an authentication token");
+        return false;
+    }
+    auto server = std::make_unique<detail::Server>(token);
     if (!server->start()) {
         BAMBOO_WARN("devtools: could not open a loopback listener");
         return false;
     }
     g_server = std::move(server);
     set_log_sink(forward_log);
-    if (!spawn_window(g_server->port())) {
+    if (!spawn_window(g_server->port(), token)) {
         BAMBOO_WARN("devtools: inspector window could not be started on this platform");
     }
     if (const char* overlay = std::getenv("BAMBOO_DEVTOOLS_LAYOUT_OVERLAY")) {

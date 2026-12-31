@@ -53,6 +53,34 @@ bool write_all(int fd, const std::string& data) {
     return true;
 }
 
+bool authenticate(int fd, const std::string& token, std::string& incoming,
+                  const std::atomic<bool>& running) {
+    const std::string expected = "auth\ttoken=" + token;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    while (running) {
+        if (std::chrono::steady_clock::now() >= deadline) return false;
+        pollfd readable{fd, POLLIN | POLLHUP | POLLERR, 0};
+        const int ready = ::poll(&readable, 1, 100);
+        if (ready < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (ready == 0) continue;
+        if (readable.revents & (POLLERR | POLLNVAL)) return false;
+        char chunk[1024];
+        const ssize_t got = ::recv(fd, chunk, sizeof(chunk), MSG_DONTWAIT);
+        if (got <= 0) return false;
+        incoming.append(chunk, size_t(got));
+        if (incoming.size() > 4096) return false;
+        const size_t newline = incoming.find('\n');
+        if (newline == std::string::npos) continue;
+        if (incoming.compare(0, newline, expected) != 0) return false;
+        incoming.erase(0, newline + 1);
+        return true;
+    }
+    return false;
+}
+
 #endif
 
 } // namespace
@@ -161,15 +189,35 @@ void Server::run() {
             if (!m_running) break;
             continue;
         }
+        std::string incoming;
+        if (!authenticate(client, m_token, incoming, m_running)) {
+            ::close(client);
+            continue;
+        }
         {
             std::lock_guard lock(m_mutex);
             m_client = client;
-            m_frame_dirty = false; // a fresh window wants the next frame
+            m_frame_dirty = false; // an authenticated window wants the next frame
             m_lines.clear();
             m_inbox.clear();
         }
 
-        std::string incoming;
+        auto accept_lines = [&] {
+            size_t start = 0;
+            while (true) {
+                const size_t newline = incoming.find('\n', start);
+                if (newline == std::string::npos) break;
+                std::lock_guard lock(m_mutex);
+                if (m_inbox.size() >= 64) m_inbox.pop_front();
+                m_inbox.push_back(incoming.substr(start, newline - start));
+                start = newline + 1;
+            }
+            incoming.erase(0, start);
+            // A peer that never sends a newline must not grow the app's memory.
+            if (incoming.size() > 4096) incoming.clear();
+        };
+        accept_lines();
+
         while (m_running) {
             std::deque<std::string> outgoing;
             {
@@ -213,18 +261,7 @@ void Server::run() {
             const ssize_t got = ::recv(client, chunk, sizeof(chunk), MSG_DONTWAIT);
             if (got <= 0) break;
             incoming.append(chunk, size_t(got));
-            size_t start = 0;
-            while (true) {
-                const size_t newline = incoming.find('\n', start);
-                if (newline == std::string::npos) break;
-                std::lock_guard lock(m_mutex);
-                if (m_inbox.size() >= 64) m_inbox.pop_front();
-                m_inbox.push_back(incoming.substr(start, newline - start));
-                start = newline + 1;
-            }
-            incoming.erase(0, start);
-            // A peer that never sends a newline must not grow the app's memory.
-            if (incoming.size() > 4096) incoming.clear();
+            accept_lines();
         }
 
         ::close(client);

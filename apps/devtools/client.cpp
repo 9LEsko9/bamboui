@@ -61,10 +61,10 @@ bool write_all(int fd, const std::string& data) {
 
 Client::~Client() { stop(); }
 
-void Client::connect(int port) {
+void Client::connect(int port, std::string token) {
     if (m_running) return;
     m_running = true;
-    m_thread = std::thread([this, port] { run(port); });
+    m_thread = std::thread([this, port, token = std::move(token)] { run(port, token); });
 }
 
 void Client::stop() {
@@ -111,7 +111,7 @@ bool Client::poll(protocol::DevSnapshot& snapshot, std::vector<protocol::DevLog>
     return changed;
 }
 
-void Client::run(int port) {
+void Client::run(int port, std::string token) {
 #if defined(__unix__) || defined(__APPLE__)
     ::signal(SIGPIPE, SIG_IGN);
     int fd = -1;
@@ -131,6 +131,11 @@ void Client::run(int port) {
         }
     }
     if (fd < 0) return;
+    const std::string auth = "auth\ttoken=" + token + '\n';
+    if (!write_all(fd, auth)) {
+        ::close(fd);
+        return;
+    }
     m_fd = fd;
     m_connected = true;
 

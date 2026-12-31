@@ -36,7 +36,7 @@ public:
     Client& operator=(const Client&) = delete;
     Client() = default;
 
-    void connect(int port);
+    void connect(int port, std::string token);
     void stop();
 
     [[nodiscard]] bool connected() const { return m_connected; }
@@ -57,7 +57,7 @@ public:
     bool poll(protocol::DevSnapshot& snapshot, std::vector<protocol::DevLog>& logs);
 
 private:
-    void run(int port);
+    void run(int port, std::string token);
 
     std::thread m_thread;
     std::atomic<bool> m_running{false};

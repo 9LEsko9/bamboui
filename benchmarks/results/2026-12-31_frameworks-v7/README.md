@@ -59,7 +59,7 @@ JSON files (the original 10 competitor/BamboUI JSONs untouched, plus
 | iced | 147.0 | 153.4 | 405.0 | 413.0 |
 | Rune | 93.7 | 159.2 | 98.1 | 139.9 |
 | Freya | 255.1 | 264.2 | 254.4 | 260.8 |
-| Blood (v7 extension) | **57.4** | 479.3 | **64.6** | 535.2 |
+| Blood v0.0.29 (v7 extension) | **57.4** | 479.3 | **64.6** | 535.2 |
 
 Rune and Blood map their X11 windows earlier than BamboUI (Blood fastest to
 map), but both windows stay blank until the first frame arrives; on first real
@@ -78,7 +78,7 @@ content BamboUI leads both scenes. App-reported `FIRST_RENDER_US` medians
 | iced | 10.1 | 12.8 |
 | Rune | 29.0 | 52.0 |
 | Freya | 26.8 | 21.1 |
-| Blood (v7 extension) | 350.0 | 362.4 |
+| Blood v0.0.29 (v7 extension) | 350.0 | 362.4 |
 
 Blood's animated figure sums all threads (llvmpipe software rendering uses
 ~350–362% of one core, i.e. ~3.5 cores, across 16 threads); the other apps
@@ -94,7 +94,7 @@ stay on a single main thread for most work.
 | iced | 127.3 / 126.5 | 127.2 / 126.4 | 118.0 / 117.2 | 12 / 12 |
 | Rune | 47.6 / 47.6 | 48.6 / 48.1 | 40.5 / 40.0 | 12 / 12 |
 | Freya | 138.1 / 136.0 | 138.4 / 136.7 | 121.5 / 120.3 | 9 / 9 |
-| Blood (v7 extension) | 214.3 / 212.7 | 218.3 / 216.5 | 172.9 / 172.0 | 16 / 16 |
+| Blood v0.0.29 (v7 extension) | 214.3 / 212.7 | 218.3 / 216.5 | 172.9 / 172.0 | 16 / 16 |
 
 - Idle CPU is ~0.0–0.4% for every app (Blood 0.0% in both scenes).
 - `libbamboo.so` is 27.2 MB (26.7 MiB executable+library combined) versus

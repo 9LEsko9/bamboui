@@ -181,6 +181,7 @@ jobs:
             "bamboo_layout_tests", "bamboo_code_editor_tests",
             "bamboo_anim_tests", "bamboo_anim_css_tests",
             "bamboo_css_runtime_tests", "bamboo_perf_pacing_tests",
+            "bamboo_startup_perf_tests",
             "bamboo_gpu_layer_tests", "bamboo_shader_surface_tests",
             "bamboo_shader_surface_state_tests", "bamboo_instanced_aa_tests",
             "bamboo_canvas_tests", "bamboo_colorpicker_tests",

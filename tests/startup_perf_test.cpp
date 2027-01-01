@@ -223,8 +223,11 @@ void test_loader_hygiene() {
 
 int main() {
     test_software_raster();
-    test_lazy_pipelines();
+    // Check loader hygiene before creating the headless GPU device: software
+    // Vulkan drivers (lavapipe) load libLLVM, which depends on libicuuc, and
+    // that is unrelated to BamboUI's own lazy loading.
     test_loader_hygiene();
+    test_lazy_pipelines();
     if (g_failures == 0) std::printf("all startup performance tests passed\n");
     return g_failures == 0 ? 0 : 1;
 }

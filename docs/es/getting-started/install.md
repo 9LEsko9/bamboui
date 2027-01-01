@@ -67,6 +67,15 @@ cmake -S . -B build -G Ninja
 cmake --build build -j8
 ```
 
+Para una librería Release más chica y algo más rápida, se puede activar la optimización en tiempo de enlace con `-DBAMBOO_LTO=ON` (OFF por defecto; requiere soporte LTO/IPO del toolchain y agrega tiempo de enlace):
+
+```bash
+cmake -S . -B build-lto -G Ninja -DCMAKE_BUILD_TYPE=Release -DBAMBOO_LTO=ON
+cmake --build build-lto -j8
+```
+
+En el build Linux x86_64 de benchmark esto reduce `libbamboo.so` un 10,2% (~2,7 MiB) y los exports dinámicos de 2.980 a 2.412. Ver [LTO opcional](../contributing/setup.md#lto-opcional-optimización-en-tiempo-de-enlace) para los números medidos de arranque y tamaño y por qué sigue opt-in (falta validación MSVC en Windows).
+
 Con esto quedan en `build/`, entre otros:
 
 | Binario | Qué es |

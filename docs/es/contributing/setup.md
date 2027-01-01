@@ -82,8 +82,44 @@ cmake --build build --target bamboo_tests && ./build/bamboo_tests
 - `-DBAMBOO_HOT=OFF` — binarios planos sin módulo recargable.
 - `-DBAMBOO_HOT_REPL=OFF` — hot-reload solo por build de módulo.
 - `-DBAMBOO_CLANG_ROOT=<ruta>` — instalación LLVM/Clang para el REPL en proceso.
+- `-DBAMBOO_LTO=ON` — LTO opcional para `libbamboo` (ver abajo).
 - En ejecución: `BAMBOO_DEVTOOLS=1`, `BAMBOO_BENCH=1` y las trazas de
   [Variables de entorno](../reference/environment-variables.md).
+
+## LTO opcional (optimización en tiempo de enlace)
+
+LTO es opcional y está **apagado por defecto**. Se activa en un build Release
+así:
+
+```bash
+cmake -S . -B build-lto -G Ninja -DCMAKE_BUILD_TYPE=Release -DBAMBOO_LTO=ON
+cmake --build build-lto -j8
+```
+
+`BAMBOO_LTO` activa la optimización interprocedural de CMake (IPO/LTO) sobre
+el target de la librería `bamboo` — LTO de GCC/Clang o LTCG de MSVC cuando el
+toolchain lo soporta; si IPO no está soportado, CMake avisa y lo deja
+desactivado. En tiempo de enlace el optimizador ve toda la librería compartida,
+hace inlining entre unidades de traducción, propaga constantes, desvirtualiza
+llamadas y elimina funciones, templates y código sin uso. Complementa
+`--gc-sections` y la lista curada de exports. No requiere cambios en el código
+de la app.
+
+Medido en Linux x86_64 Release (benchmark random, 12 pares alternos; detalle en
+`benchmarks/results/2026-12-31_startup-p0-p1/README.md`):
+
+- `libbamboo.so`: 27.886.368 B → 25.041.728 B (−2.844.640 B, −10,2%);
+  ejecutable + librería ~26,7 MiB → ~24,0 MiB.
+- Exports dinámicos: 2.980 → 2.412.
+- A/B de arranque: mapeo 116,5 → 108,6 ms; primer contenido 127,2 → 119,5 ms
+  (−6,1%); primer render 43,7 → 30,3 ms (−30,7%). `bamboo_startup_perf_tests`
+  pasa.
+
+LTO sigue **OFF por defecto** porque un build LTO limpio tarda varios minutos
+más, cambia el conjunto de exports débiles/COMDAT y la cadena cross-MSVC y todos
+los targets no se han revalidado todavía con LTO. Antes de activarlo por
+defecto, correr `ctest`, validar el build/tests/VM de Windows MSVC y repetir el
+A/B pareado de arranque.
 
 ## Porter: su propio build
 

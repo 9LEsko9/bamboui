@@ -82,8 +82,42 @@ cmake --build build --target bamboo_tests && ./build/bamboo_tests
 - `-DBAMBOO_HOT=OFF` — plain binaries without a reloadable module.
 - `-DBAMBOO_HOT_REPL=OFF` — hot-reload only via module build.
 - `-DBAMBOO_CLANG_ROOT=<path>` — LLVM/Clang installation for the in-process REPL.
+- `-DBAMBOO_LTO=ON` — optional link-time optimization for `libbamboo` (see below).
 - At runtime: `BAMBOO_DEVTOOLS=1`, `BAMBOO_BENCH=1`, and the traces in
   [Environment variables](../reference/environment-variables.md).
+
+## Optional LTO (link-time optimization)
+
+LTO is optional and **off by default**. Enable it on a Release build with:
+
+```bash
+cmake -S . -B build-lto -G Ninja -DCMAKE_BUILD_TYPE=Release -DBAMBOO_LTO=ON
+cmake --build build-lto -j8
+```
+
+`BAMBOO_LTO` turns on CMake interprocedural optimization (IPO/LTO) for the
+`bamboo` library target — GCC/Clang LTO or MSVC LTCG when the toolchain
+supports it; if IPO is unsupported, configure warns and leaves it disabled.
+At link time the optimizer sees the whole shared library, inlines across
+translation units, propagates constants, devirtualizes calls and removes
+unused functions, templates and code. It complements `--gc-sections` and the
+curated export list. No application code changes are required.
+
+Measured on Linux x86_64 Release (random benchmark, 12 paired runs; details
+in `benchmarks/results/2026-12-31_startup-p0-p1/README.md`):
+
+- `libbamboo.so`: 27,886,368 B → 25,041,728 B (−2,844,640 B, −10.2%);
+  executable + library ~26.7 MiB → ~24.0 MiB.
+- Dynamic exports: 2,980 → 2,412.
+- Startup A/B: mapped 116.5 → 108.6 ms; first content 127.2 → 119.5 ms
+  (−6.1%); first render 43.7 → 30.3 ms (−30.7%). `bamboo_startup_perf_tests`
+  passes.
+
+LTO remains **OFF by default** because a clean LTO build takes several
+minutes longer, it changes the weak/COMDAT export set, and the cross-MSVC
+toolchain and all targets have not been fully revalidated with LTO. Before
+enabling it by default, run `ctest`, validate the Windows MSVC build/tests/VM
+and rerun the paired startup A/B.
 
 ## Porter: its own build
 

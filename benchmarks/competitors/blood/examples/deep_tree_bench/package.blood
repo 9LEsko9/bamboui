@@ -1,0 +1,9 @@
+Package {
+    name: "blood_deep_tree_bench"
+    entry: "blood_deep_tree_bench.main"
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+    ]
+    caps: [.Env, .Stdio]
+}

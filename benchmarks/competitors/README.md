@@ -1,9 +1,11 @@
 # Competitor benchmark examples
 
 These are the source snapshots of the identical-scene benchmark apps used
-against BamboUI on 2026-12-19 and re-run on 2026-12-31. The files are archived
-here so the comparisons can be rebuilt without relying on local checkouts; the
-framework licenses are kept next to each snapshot.
+against BamboUI on 2026-12-19 and re-run on 2026-12-31. Blood was added as a
+seventh framework in a later 2026-12-31 extension of the v7 campaign without
+re-running the other competitors. The files are archived here so the
+comparisons can be rebuilt without relying on local checkouts; the framework
+licenses are kept next to each snapshot.
 
 | Framework | Upstream commit | License | Copy into checkout |
 | --- | --- | --- | --- |
@@ -12,6 +14,7 @@ framework licenses are kept next to each snapshot.
 | Rune | `9c66617ae5b17c481f9f374af51a103c365e9f21` | MIT | `rune/examples/{random_bench,deep_tree_bench}/` → `<rune>/examples/` |
 | GPUI | `edf25d5cdbacf1faa3eaf9cd4923fc40fde7d798` | Apache-2.0 | `gpui/crates/gpui/examples/*.rs` → `<gpui>/crates/gpui/examples/` and apply `gpui/examples.patch` |
 | Freya | `0ee44e37477b1d6198cfeb8ae074bd44dfa9fdf7` (0.6.0-alpha.6) | MIT | `freya/examples/{random_bench,deep_tree_bench}.rs` → `<freya>/examples/` |
+| Blood | `e81cbcb1b714fe58b5f7105029795fb684385674` (v0.0.29) | MIT | `blood/examples/{random_bench,deep_tree_bench}/` → `<blood>/pkg/bench_blood_{random_bench,deep_tree_bench}/` |
 
 Install all snapshots into sibling framework checkouts:
 
@@ -72,6 +75,7 @@ different implementation levels:
 | Rune | Static tree with `key`s, `region`s and `memo`-friendly structure; values are `LiveText` / `Live<f32>` bound with `live_text`, `live_w_frac` and `live_h_frac`. `poll` publishes live values, schedules the next tick and calls `Tx::live_only()` returning `false`, so `view()` commits once at mount and never per tick. | Live bindings target fixed boxes/fractions; changing layout still needs a normal commit. |
 | iced | Random: `canvas::Cache` caches all static cards/chrome/header text; only pill, live frame and 32 bars redraw. Both scenes tick through `window::frames()`. Deep: fixed layout, cached leaf/pill strings (only 4 active labels rewritten), no per-node `Vec` allocations; real widget tree (`Container`/`Row`/`Column`/`Text`/`ProgressBar`). | iced's Elm `view()` still runs for the whole deep-tree widget tree each tick; `lazy`/own reactive regions are not exposed for independent leaf subscriptions, so per-leaf isolation is not possible without changing the scene. |
 | egui | Immediate-mode widgets kept for the deep tree (`Frame`/`Ui` layout/`Label`/`ProgressBar`): fixed layout, explicitly cached `Galley`s for static header, leaf labels (only 4 active leaves refreshed) and pill. Random uses the `Painter` with cached `Galley`s for all 25 static cards and header/footer labels plus cached card geometry; only the two frame texts and 32 bars are laid out per tick. | egui is immediate-mode: the UI tree is still traversed every frame; there is no fine-grained reactivity in either scene. |
+| Blood | Elm-style `ui.View` declaration over `ui.app.Runner`: stable keys, fixed layout, preformatted static card strings, cached per-frame `StyleId`s and 4-leaf string updates on deep-tree ticks. Because `ui.Box` exposes no flex weights, the 5/6 weighted split sizes are resolved analytically for the fixed 1080×760 scene and passed as fixed boxes; 32 progress fills use two-column `Fr` grids. | The documented `pkg/ui` API exposes no fine-grained per-node bindings for an external app, so `draw` redeclares/reconciles the full scene each tick (the random scene still keeps all 25 cards' strings preformatted). Default wgpu-native v29 memory hints reserve large GPU/CPU blocks (128 MiB / 64 MiB); this run uses the stock release. Linux native rendering requires Clang 19+, wgpu-native v29 and the X11/Wayland dev libraries. |
 
 ## Build commands
 
@@ -93,7 +97,21 @@ cargo build --release -p gpui --example deep_tree_bench
 
 # Freya
 cargo build --release --example random_bench --example deep_tree_bench
+
+# Blood (from the pinned v0.0.29 checkout; Linux needs Clang 19+ and wgpu-native v29
+# with the BLOOD_CC wrapper documented in pkg/ui/README.md; set BLOOD_CPU=generic
+# for non-AVX2 CPUs)
+BLOOD_CPU=generic blood build blood_random_bench.main -o build/bench/blood_random_bench
+BLOOD_CPU=generic blood build blood_deep_tree_bench.main -o build/bench/blood_deep_tree_bench
 ```
+
+The Blood snapshot is installed as two workspace packages under `pkg/`
+(`blood/` uses the repository's `pkg/**` workspace glob, so no tracked Blood
+file needs editing). `python3 benchmarks/competitors/install.py --framework blood
+--root ..` copies it into `<blood>/pkg/bench_blood_random_bench/` and
+`<blood>/pkg/bench_blood_deep_tree_bench/`. A helper is provided at
+`benchmarks/competitors/blood/build.sh` (set `BLOOD` to the compiler wrapper
+if needed).
 
 The BamboUI binaries are built from this repository:
 
@@ -116,3 +134,6 @@ The example source files were written for these comparisons; the copied
   (`summary.json`, `summary.md`, `manifest.json`, six per-scene JSON files).
 - v6 (Con ventaja): `benchmarks/results/2026-12-31_frameworks-v6-ventaja/`
   (same layout plus README).
+- v7 (2026-12-31): `benchmarks/results/2026-12-31_frameworks-v7/` (six-framework
+  campaign plus the Blood seventh-framework extension; Blood raw pair JSONs
+  and updated summary/docs).

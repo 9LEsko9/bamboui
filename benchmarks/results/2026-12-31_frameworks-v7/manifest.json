@@ -7,7 +7,8 @@
     "iced",
     "rune",
     "gpui",
-    "freya"
+    "freya",
+    "blood"
   ],
   "scenes": [
     "random",
@@ -19,7 +20,8 @@
     "iced": "1778a675d3183f40c2e7cc2ab3234fe03cdba734",
     "rune": "9c66617ae5b17c481f9f374af51a103c365e9f21",
     "gpui": "edf25d5cdbacf1faa3eaf9cd4923fc40fde7d798",
-    "freya": "0ee44e37477b1d6198cfeb8ae074bd44dfa9fdf7"
+    "freya": "0ee44e37477b1d6198cfeb8ae074bd44dfa9fdf7",
+    "blood": "e81cbcb1b714fe58b5f7105029795fb684385674"
   },
   "runs": [
     {
@@ -201,8 +203,108 @@
       "status": "ok",
       "seconds": 98.4,
       "exit_code": 0
+    },
+    {
+      "framework": "blood",
+      "scene": "random",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "blood",
+        "--scene",
+        "random",
+        "--framework-repo",
+        "../blood",
+        "--display",
+        ":1",
+        "--startup-runs",
+        "5",
+        "--out",
+        "benchmarks/results/2026-12-31_frameworks-v7/blood_random_results.json",
+        "--log-dir",
+        "build/bench/frameworks/logs/blood_random"
+      ],
+      "output": "blood_random_results.json",
+      "log_dir": "build/bench/frameworks/logs/blood_random",
+      "status": "ok",
+      "exit_code": 0,
+      "seconds": 99.0,
+      "extension": true,
+      "bamboui_control_sample_in_result": true
+    },
+    {
+      "framework": "blood",
+      "scene": "deep",
+      "command": [
+        "benchmarks/harness/bench_framework.py",
+        "--framework",
+        "blood",
+        "--scene",
+        "deep",
+        "--framework-repo",
+        "../blood",
+        "--display",
+        ":1",
+        "--startup-runs",
+        "5",
+        "--out",
+        "benchmarks/results/2026-12-31_frameworks-v7/blood_deep_results.json",
+        "--log-dir",
+        "build/bench/frameworks/logs/blood_deep"
+      ],
+      "output": "blood_deep_results.json",
+      "log_dir": "build/bench/frameworks/logs/blood_deep",
+      "status": "ok",
+      "exit_code": 0,
+      "seconds": 99.0,
+      "extension": true,
+      "bamboui_control_sample_in_result": true
     }
   ],
   "finished": "2026-12-31T19:04:05",
-  "failures": 0
+  "failures": 0,
+  "extension": {
+    "name": "blood-v7-extension",
+    "measured": "2026-12-31",
+    "session": "DISPLAY=:1, Intel Core i3-3240 (Ivy Bridge), Intel HD Graphics 2500, Mesa 25.2.8, Ubuntu 24.04",
+    "note": "Blood was added as a seventh framework after the six-framework v7 campaign. Only the Blood pair runs were executed; the five existing competitor JSON files were left untouched. The raw Blood pair JSON also contains the paired BamboUI control sample, which is not merged into the original v7 BamboUI medians.",
+    "framework": "blood",
+    "framework_release": "v0.0.29",
+    "framework_commit": "e81cbcb1b714fe58b5f7105029795fb684385674",
+    "blood_version": "blood 0.0.29 (#60aab0c7, store vintage #0a10e4f8)",
+    "bamboui_commit": "9d5a5bdcac85780c7841d81bb885f63126e4b0e6",
+    "display": ":1",
+    "started": "2026-12-31T20:44:10",
+    "finished": "2026-12-31T20:47:35",
+    "toolchain": "Blood 0.0.29 compiler under QEMU user-mode (x86-64-v3 prebuilt on Ivy Bridge), BLOOD_CPU=generic apps; Clang 19.1.7; wgpu-native v29.0.1.1",
+    "blood_binary_sizes_kb": {
+      "random_exe": 1537.5,
+      "deep_exe": 1543.1,
+      "libwgpu_native_so": 9112.3
+    },
+    "verify_framework": {
+      "random": {
+        "idle_cpu_median_percent": 0.0,
+        "idle_screenshots_identical": true,
+        "fps_median": 25.25,
+        "fps_samples": [
+          25.3,
+          25.2,
+          25.3,
+          25.0
+        ]
+      },
+      "deep": {
+        "idle_cpu_median_percent": 0.0,
+        "idle_screenshots_identical": true,
+        "fps_median": 14.55,
+        "fps_samples": [
+          14.7,
+          14.6,
+          14.5,
+          14.4
+        ]
+      }
+    }
+  }
 }

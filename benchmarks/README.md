@@ -9,7 +9,7 @@ and reproduced without relying on local temporary files.
   framework comparisons plus helpers. The original per-framework scripts were
   consolidated into `bench_framework.py` and `verify_framework.py`.
 - `benchmarks/competitors/` — source snapshots of the identical-scene apps run
-  against egui, iced, Rune, GPUI and Freya, with upstream commits and licenses.
+  against egui, iced, Rune, GPUI, Freya and Blood, with upstream commits and licenses.
   `install.py` copies the snapshots into sibling framework checkouts.
 - `benchmarks/results/` — archived runs with raw JSON, reports and charts.
 - `tools/bambobench.py` + `tools/bambobench_charts.py` — BamboBench scene
@@ -48,7 +48,7 @@ python3 benchmarks/harness/verify_framework.py \
     --framework iced --scene deep --framework-repo ../iced
 ```
 
-To run all five competitors across both scenes into one results directory:
+To run all six competitors across both scenes into one results directory:
 
 ```bash
 python3 benchmarks/harness/run_all.py --out benchmarks/results/2026-12-31_frameworks-v6-ventaja
@@ -74,7 +74,7 @@ options and requirements.
 | [`2026-12-19_frameworks`](results/2026-12-19_frameworks/README.md) | Recovered v4 automatic-retained measurements and baseline/after JSON; the narrative tables live in `docs/{en,es}/benchmarks/`. |
 | [`2026-12-31_frameworks-v5`](results/2026-12-31_frameworks-v5/README.md) | Six-framework **Sin ventaja** baseline run (BamboUI, egui, iced, Rune, GPUI, Freya) on random + deep-tree scenes; raw JSON, manifest and summary tables. |
 | [`2026-12-31_frameworks-v6-ventaja`](results/2026-12-31_frameworks-v6-ventaja/README.md) | Six-framework **Con ventaja** optimized run on the same fixed-layout scenes; raw JSON, manifest, summary tables and BamboUI paint-only A/B. |
-| [`2026-12-31_frameworks-v7`](results/2026-12-31_frameworks-v7/README.md) | Six-framework v7 run after the P0/P1 startup optimizations; mapped vs first-real-content startup metrics, CPU/memory, loader and Windows VM evidence. |
+| [`2026-12-31_frameworks-v7`](results/2026-12-31_frameworks-v7/README.md) | Six-framework v7 run after the P0/P1 startup optimizations plus a later Blood seventh-framework extension (only Blood re-measured); mapped vs first-real-content startup metrics, CPU/memory, loader and Windows VM evidence. |
 
 ## Platform notes
 

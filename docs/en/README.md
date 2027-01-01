@@ -145,7 +145,7 @@ int main() {
 | [BamboUI vs Rune](benchmarks/vs/rune/rune.md) | Measured comparison with identical apps: startup, idle and 60 Hz CPU, RSS/PSS, and full RAM breakdown. |
 | [Benchmarks v5 (December 2026): six frameworks](benchmarks/v5-2026-12.md) | Earlier baseline run with BamboUI, egui, iced, Rune, GPUI and Freya on the dashboard and deep-tree scenes. |
 | [Benchmarks v6 (December 2026): six frameworks](benchmarks/v6-2026-12-31-ventaja.md) | Six-framework run using each framework's documented update path on the fixed-layout dashboard and deep-tree scenes. |
-| [Benchmarks v7 (December 2026): six frameworks](benchmarks/v7-2026-12-31.md) | Six-framework run after the P0/P1 startup optimizations, with separate mapped-window and first-real-content metrics. |
+| [Benchmarks v7 (December 2026): seven frameworks](benchmarks/v7-2026-12-31.md) | Seven-framework run after the P0/P1 startup optimizations, with separate mapped-window and first-real-content metrics; Blood was added as a later v7 extension without re-running the other five. |
 | [BamboUI vs Freya (dashboard)](benchmarks/vs/freya/freya.md) | December 2026 identical-scene comparison with Freya (Skia): startup, CPU, RSS/PSS and trace. |
 | [BamboUI vs Freya (deep tree)](benchmarks/vs/freya/freya_deep.md) | Freya deep-tree comparison with the same 383-element scene. |
 

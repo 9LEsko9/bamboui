@@ -42,7 +42,8 @@ Defaults:
   `build/bamboo_deep_tree_bench_example`;
 - framework checkout: sibling `../<framework>`;
 - framework binary: `<repo>/target/release/<framework>_{random,deep_tree}_bench`
-  (or `target/release/examples/{random,deep_tree}_bench` for GPUI and Freya);
+  (or `target/release/examples/{random,deep_tree}_bench` for GPUI and Freya,
+  and `<repo>/build/bench/blood_{random_bench,deep_tree_bench}` for Blood);
 - output: `build/bench/frameworks/<framework>_<scene>_results.json`.
 
 ## `verify_framework.py`
@@ -63,7 +64,7 @@ and `build/bench/frameworks/logs/<framework>_<scene>/`.
 ## `run_all.py` and `summarize_campaign.py`
 
 `run_all.py` runs `bench_framework.py` for BamboUI against every selected
-competitor (`egui`, `iced`, `rune`, `gpui`, `freya`) and scene
+competitor (`egui`, `iced`, `rune`, `gpui`, `freya`, `blood`) and scene
 (`random`, `deep`), writing one JSON per run plus a manifest with the exact
 commands and commits. `summarize_campaign.py` turns that directory into
 `summary.json` and a Markdown table:

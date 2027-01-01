@@ -15,4 +15,5 @@
 - [`2026-12-31_frameworks-v7`](2026-12-31_frameworks-v7/README.md) —
   six-framework v7 run after the P0/P1 startup optimizations, with separate
   mapped-window and first-real-content startup metrics, fresh CPU/memory
-  samples and Windows VM evidence archived under `2026-12-31_startup-p0-p1`.
+  samples and Windows VM evidence archived under `2026-12-31_startup-p0-p1`;
+  extended with Blood as a seventh framework (only Blood re-measured).

@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPETITORS = ROOT / "benchmarks" / "competitors"
-FRAMEWORKS = ("egui", "iced", "rune", "gpui", "freya")
+FRAMEWORKS = ("egui", "iced", "rune", "gpui", "freya", "blood")
 SCENES = ("random_bench", "deep_tree_bench")
 
 
@@ -48,6 +48,19 @@ def copy_examples(framework: str, repo: Path) -> None:
             dst = repo / "examples" / f"{scene}.rs"
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
+        return
+    if framework == "blood":
+        # Blood workspace globs pkg/**; install the two packages there so the
+        # upstream workspace.blood needs no edits.
+        mapping = {
+            "random_bench": "bench_blood_random_bench",
+            "deep_tree_bench": "bench_blood_deep_tree_bench",
+        }
+        for scene, pkg_name in mapping.items():
+            dst = repo / "pkg" / pkg_name
+            dst.mkdir(parents=True, exist_ok=True)
+            for name in ("package.blood", "main.blood"):
+                shutil.copy2(src_root / "examples" / scene / name, dst / name)
         return
     if framework == "gpui":
         dst = repo / "crates" / "gpui" / "examples"

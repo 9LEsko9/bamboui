@@ -15,7 +15,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Identical-scene resource benchmark: BamboUI vs egui / iced / Rune / GPUI / Freya.
+"""Identical-scene resource benchmark: BamboUI vs egui / iced / Rune / GPUI / Freya / Blood.
 
 Measures startup, idle/animated CPU and memory, and a 12 s CPU trace on an
 X11 display. The comparison apps live under benchmarks/competitors/<framework>
@@ -138,6 +138,7 @@ FW_TITLES = {
     "rune": "Rune",
     "gpui": "GPUI",
     "freya": "Freya",
+    "blood": "Blood",
 }
 
 
@@ -157,6 +158,9 @@ def default_bamboo_exe(scene: str) -> Path:
 
 def default_framework_exe(repo: Path, framework: str, scene: str) -> Path:
     binary = "random_bench" if scene == "random" else "deep_tree_bench"
+    if framework == "blood":
+        # Built by benchmarks/competitors/blood/build.sh into the Blood checkout.
+        return repo / "build" / "bench" / f"blood_{binary}"
     if framework in ("gpui", "freya"):
         return repo / "target" / "release" / "examples" / binary
     return repo / "target" / "release" / f"{framework}_{binary}"
@@ -660,6 +664,7 @@ def main():
             "rustc_version": capture(["rustc", "--version"]),
             "cargo_version": capture(["cargo", "--version"]),
             "gcc_version": capture(["gcc", "--version"]).splitlines()[0] if capture(["gcc", "--version"]) else "",
+            **({"blood_version": capture(["blood", "--version"])} if args.framework == "blood" else {}),
             "binary_sizes_kb": {
                 "bamboui_exe": file_size_kb(bamboo_exe),
                 "bamboui_libbamboo_so": file_size_kb(lib_path) if lib_path.exists() else None,

@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = Path(__file__).resolve().parent
-FRAMEWORKS = ("egui", "iced", "rune", "gpui", "freya")
+FRAMEWORKS = ("egui", "iced", "rune", "gpui", "freya", "blood")
 SCENES = ("random", "deep")
 
 

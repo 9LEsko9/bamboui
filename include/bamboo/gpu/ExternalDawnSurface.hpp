@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -112,11 +113,20 @@ public:
     void set_shutdown_callback(ShutdownFn fn) {
         std::lock_guard<std::mutex> lock(m_cb_mutex);
         m_shutdown = std::move(fn);
+        // A newly registered callback has not been notified yet.
+        m_shutdown_notified.store(false, std::memory_order_release);
     }
 
     void set_animated(bool value) { m_animated.store(value, std::memory_order_release); }
+    // Cadence for animated mode; 0 (or any non-positive / non-finite value)
+    // means no fixed cadence. Values are capped so the renderer's fixed-grid
+    // pacing step (1/hz) can never degenerate to zero or a denormal-tiny
+    // interval that would spin its deadline-advance loop.
     void set_paint_hz(float hz) {
-        const float clamped = (hz > 0.0f) ? hz : 0.0f;
+        constexpr float kMaxPaintHz = 1000.0f;
+        const float clamped = !std::isfinite(hz) || hz <= 0.0f
+                                  ? 0.0f
+                                  : (hz > kMaxPaintHz ? kMaxPaintHz : hz);
         m_paint_hz.store(clamped, std::memory_order_release);
     }
     // Opt-in Depth32Float attachment (default false so callers not needing depth
@@ -163,6 +173,9 @@ public:
     [[nodiscard]] const std::string& error() const override { return m_error; }
 
     bool record(const ExternalDawnContext& ctx, std::string* error) const {
+        // Recording again means (new) device-owned resources may exist, so a
+        // future shutdown must notify the callback again.
+        m_shutdown_notified.store(false, std::memory_order_release);
         RecordFn fn;
         {
             std::lock_guard<std::mutex> lock(m_cb_mutex);
@@ -191,7 +204,12 @@ public:
         if (fn) fn(now_seconds);
     }
 
+    // Idempotent: the same surface may be attached to several UI nodes (and
+    // seen by several renderer entries on a device switch), but the callback
+    // runs at most once until the surface records again or a new callback is
+    // registered.
     void notify_shutdown() const {
+        if (m_shutdown_notified.exchange(true, std::memory_order_acq_rel)) return;
         ShutdownFn fn;
         {
             std::lock_guard<std::mutex> lock(m_cb_mutex);
@@ -217,6 +235,7 @@ private:
     std::atomic<bool> m_with_depth{false};
     std::atomic<bool> m_premultiplied{false};
     mutable std::atomic<bool> m_failed{false};
+    mutable std::atomic<bool> m_shutdown_notified{false};
     mutable std::string m_error{};
 };
 

@@ -37,6 +37,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <string>
 #include <thread>
@@ -196,6 +197,14 @@ int main() {
         check(surf.paint_hz() == 0.0f, "negative paint_hz clamped to 0");
         surf.set_paint_hz(60.0f);
         check(surf.paint_hz() == 60.0f, "positive paint_hz stored");
+        // Non-finite / extreme cadences must not reach the pacing loop, where
+        // step = 1/hz would degenerate to 0 (inf) or spin (huge finite).
+        surf.set_paint_hz(std::numeric_limits<float>::infinity());
+        check(surf.paint_hz() == 0.0f, "infinite paint_hz rejected to 0");
+        surf.set_paint_hz(std::numeric_limits<float>::quiet_NaN());
+        check(surf.paint_hz() == 0.0f, "NaN paint_hz rejected to 0");
+        surf.set_paint_hz(1.0e30f);
+        check(surf.paint_hz() == 1000.0f, "extreme paint_hz capped at 1000");
 
         const uint64_t g0 = surf.generation();
         surf.invalidate();
@@ -222,6 +231,14 @@ int main() {
         surf.notify_shutdown();
         check(post_calls == 1, "post_submit callback fires");
         check(shutdown_calls == 1, "shutdown callback fires");
+        // Same surface attached to several nodes / renderer entries must not
+        // re-fire shutdown until it records again.
+        surf.notify_shutdown();
+        surf.notify_shutdown();
+        check(shutdown_calls == 1, "duplicate notify_shutdown is a no-op");
+        (void)surf.record(dummy, &err); // failing callback; still re-arms shutdown
+        surf.notify_shutdown();
+        check(shutdown_calls == 2, "shutdown fires again after recording again");
 
         // Replacement & removal
         surf.set_record_callback([](const ExternalDawnContext&, std::string*) { return true; });
@@ -232,7 +249,7 @@ int main() {
         surf.set_shutdown_callback({});
         surf.frame_complete(2.0);
         surf.notify_shutdown();
-        check(post_calls == 1 && shutdown_calls == 1, "cleared callbacks do not fire");
+        check(post_calls == 1 && shutdown_calls == 2, "cleared callbacks do not fire");
     }
 
     // ── 2. Thread-safety stress: concurrent invalidations + callback swaps ──
@@ -594,16 +611,31 @@ int main() {
         }
     }
 
-    // 3f. Stress: 100 create/destroy + 100 animation toggles + 200 resizes
+    // 3f. Stress: 100 create/render/destroy + 100 animation toggles with a
+    // rendered frame each + 500 rendered resizes
     {
+        int lifecycle_calls = 0;
+        int lifecycle_shutdowns = 0;
         for (int i = 0; i < 100; ++i) {
             auto s = std::make_shared<ExternalDawnSurface>();
             s->set_with_depth((i % 2) == 0);
             s->set_animated((i % 3) == 0);
             s->set_paint_hz(60.0f);
-            s->set_record_callback([](const ExternalDawnContext&, std::string*) { return true; });
+            s->set_record_callback([&](const ExternalDawnContext&, std::string*) {
+                ++lifecycle_calls;
+                return true;
+            });
+            s->set_shutdown_callback([&]() { ++lifecycle_shutdowns; });
+            if (!render_single_surface(renderer, device, s, 64, 64, 500.0 + double(i) * 0.01,
+                                       nullptr)) {
+                check(false, "stress create/render failed");
+                break;
+            }
             s->notify_shutdown();
+            s->notify_shutdown(); // duplicate must stay a no-op
         }
+        check(lifecycle_calls == 100, "100 create/render/destroy cycles recorded");
+        check(lifecycle_shutdowns == 100, "shutdown fired once per destroyed surface");
         auto stress_surf = std::make_shared<ExternalDawnSurface>();
         stress_surf->set_with_depth(true);
         int stress_calls = 0;
@@ -611,10 +643,17 @@ int main() {
             ++stress_calls;
             return true;
         });
+        stress_surf->set_paint_hz(60.0f);
         for (int i = 0; i < 100; ++i) {
             stress_surf->set_animated((i % 2) == 0);
             stress_surf->invalidate();
+            if (!render_single_surface(renderer, device, stress_surf, 64, 64,
+                                       1000.0 + double(i) * 0.02, nullptr)) {
+                check(false, "stress animation-toggle render failed");
+                break;
+            }
         }
+        check(stress_calls == 100, "100 animation toggles each rendered a frame");
         // 500 resize transitions (varying 16..192)
         uint32_t seed = 1337u;
         for (int i = 0; i < 500; ++i) {
@@ -626,7 +665,7 @@ int main() {
                 break;
             }
         }
-        check(stress_calls == 500, "500 random resizes completed cleanly");
+        check(stress_calls == 600, "500 random resizes completed cleanly");
     }
 
     std::printf("external dawn surface tests: %d failure(s)\n", g_failures);

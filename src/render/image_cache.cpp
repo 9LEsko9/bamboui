@@ -514,13 +514,18 @@ const ImageCache::Entry* ImageCache::ensure(std::string_view path) {
 }
 
 void ImageCache::collect_garbage(uint64_t budget_bytes) {
-    while (m_total_bytes > budget_bytes && !m_cache.empty()) {
-        auto lru = m_cache.begin();
-        for (auto it = m_cache.begin(); it != m_cache.end(); ++it) {
-            if (it->second.last_use < lru->second.last_use) lru = it;
-        }
-        m_total_bytes -= lru->second.bytes;
-        m_cache.erase(lru);
+    if (m_total_bytes <= budget_bytes || m_cache.empty()) return;
+
+    std::vector<decltype(m_cache.begin())> lru;
+    lru.reserve(m_cache.size());
+    for (auto it = m_cache.begin(); it != m_cache.end(); ++it) lru.push_back(it);
+    std::stable_sort(lru.begin(), lru.end(), [](const auto& a, const auto& b) {
+        return a->second.last_use < b->second.last_use;
+    });
+    for (const auto it : lru) {
+        if (m_total_bytes <= budget_bytes) break;
+        m_total_bytes -= it->second.bytes;
+        m_cache.erase(it);
     }
 }
 

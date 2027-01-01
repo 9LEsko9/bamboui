@@ -1609,6 +1609,15 @@ target_include_directories(bamboo_shared_texture_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_test(NAME shared_texture COMMAND bamboo_shared_texture_tests)
 
+# ExternalDawnSurface public API: shared Dawn device/queue/encoder rendering,
+# depth correctness, compute-to-render ordering, resize, multi-surface,
+# fixed-grid animation scheduling, thread safety, and stress tests.
+add_executable(bamboo_external_dawn_surface_tests tests/external_dawn_surface_test.cpp)
+target_link_libraries(bamboo_external_dawn_surface_tests PRIVATE bamboo bamboo_dawn)
+target_include_directories(bamboo_external_dawn_surface_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME external_dawn_surface COMMAND bamboo_external_dawn_surface_tests)
+
 # Native surface example: a small plugin library + window that embeds it.
 add_library(bamboo_native_surface_example_plugin MODULE examples/native_surface/plugin.cpp)
 target_include_directories(bamboo_native_surface_example_plugin PRIVATE

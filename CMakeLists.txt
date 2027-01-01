@@ -1618,6 +1618,10 @@ target_include_directories(bamboo_external_dawn_surface_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_test(NAME external_dawn_surface COMMAND bamboo_external_dawn_surface_tests)
 
+# Minimal ExternalDawnSurface example: depth-tested rotating 3D cube.
+add_executable(bamboo_external_dawn_surface_example examples/external_dawn_surface/main.cpp)
+target_link_libraries(bamboo_external_dawn_surface_example PRIVATE bamboo bamboo_dawn)
+
 # Native surface example: a small plugin library + window that embeds it.
 add_library(bamboo_native_surface_example_plugin MODULE examples/native_surface/plugin.cpp)
 target_include_directories(bamboo_native_surface_example_plugin PRIVATE
@@ -1648,6 +1652,7 @@ if(BAMBOO_NATIVE_WINDOWS)
         bamboo_effects_lab_example
         bamboo_anim_gallery_example
         bamboo_gpu_showcase_example
+        bamboo_external_dawn_surface_example
         bamboo_icon_probe_example
         bamboo_devtools
         bamboo_wise_port

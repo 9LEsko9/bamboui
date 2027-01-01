@@ -31,6 +31,7 @@
 #include <bamboo/scene3d/SceneLibrary.hpp>
 #include <bamboo/canvas/CanvasPreset.hpp>
 #include <bamboo/devtools/devtools.hpp>
+#include <bamboo/gpu/ExternalDawnSurface.hpp>
 #include <bamboo/ime/ImeConfig.hpp>
 #include <bamboo/ime/ImeKeyMap.hpp>
 #include <bamboo/ime/ImeService.hpp>
@@ -90,6 +91,7 @@
 #endif
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <optional>
@@ -103,6 +105,15 @@
 #include <thread>
 #include <vector>
 
+
+namespace {
+std::atomic<bool> g_external_dawn_wake{false};
+} // namespace
+
+extern "C" void bamboo_external_dawn_wake_main_loop() {
+    g_external_dawn_wake.store(true, std::memory_order_release);
+    glfwPostEmptyEvent();
+}
 
 namespace bamboo {
 
@@ -6868,10 +6879,17 @@ int App::run(const WindowOptions& options, const Theme& theme,
             // measured on this machine: if nothing happened the next loop
             // iterations consume the tiny remainder; if input arrived it is
             // processed immediately.
+            if (g_external_dawn_wake.exchange(false, std::memory_order_acq_rel)) {
+                state.m_needs_render = true;
+                continue;
+            }
             const double wait_timeout = wait_pacer.wait_for(timeout);
             const double wait_begin = glfwGetTime();
             glfwWaitEventsTimeout(wait_timeout);
             wait_pacer.observe(wait_timeout, glfwGetTime() - wait_begin);
+            if (g_external_dawn_wake.exchange(false, std::memory_order_acq_rel)) {
+                state.m_needs_render = true;
+            }
         }
     }
 
@@ -6898,6 +6916,14 @@ int App::run(const WindowOptions& options, const Theme& theme,
     if (state.m_resize_h_cursor) glfwDestroyCursor(state.m_resize_h_cursor);
     if (state.m_resize_v_cursor) glfwDestroyCursor(state.m_resize_v_cursor);
     if (state.m_crosshair_cursor) glfwDestroyCursor(state.m_crosshair_cursor);
+    // Notify external Dawn surfaces to release device-owned GPU resources before
+    // BamboUI tears down the shared WGPUDevice.
+    for (NodeId id = 0; id < state.frame.node_count(); ++id) {
+        const Node& node = state.frame.node(id);
+        if (node.custom_paint && node.custom_paint->kind() == CustomPaintKind::ExternalDawn) {
+            static_cast<const bamboo::gpu::ExternalDawnSurface&>(*node.custom_paint).notify_shutdown();
+        }
+    }
     // Dawn surface/device and the borrowed Cocoa layer must be torn down while
     // the GLFW NSView still exists.
     state.m_gpu.shutdown();

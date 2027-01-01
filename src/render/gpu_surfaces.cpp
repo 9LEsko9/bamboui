@@ -30,6 +30,7 @@
 #include <bamboo/components/scene3d/Scene3DApi.hpp>
 #include <bamboo/native/NativeSurface.hpp>
 #include <bamboo/gpu/CommandEncoder.hpp>
+#include <bamboo/gpu/ExternalDawnSurface.hpp>
 #include <bamboo/gpu/SharedTexture.hpp>
 #include <bamboo/scene3d/SceneRenderer.hpp>
 #include <bamboo/core/bench.hpp>
@@ -752,6 +753,121 @@ void Renderer::execute_custom_surface_op(const BlurOp& op, wgpu::CommandEncoder&
             return;
         }
         if (entry.raw_view == nullptr) return;
+    } else if (source->kind() == CustomPaintKind::ExternalDawn) {
+        if (!m_gpu || !m_gpu->valid() || !encoder) return;
+        const auto& ext = static_cast<const bamboo::gpu::ExternalDawnSurface&>(*source);
+        const uint32_t max_dim = m_gpu->limits().max_offscreen_dimension;
+        if (max_dim == 0) return;
+        target_w = std::clamp(uint32_t(std::lround(box.w * scale)), 1u, max_dim);
+        target_h = std::clamp(uint32_t(std::lround(box.h * scale)), 1u, max_dim);
+        const bool with_depth = ext.with_depth();
+        key = "ext:" + std::to_string(op.node_id) + ":" + std::to_string(ext.id());
+        auto& entry = m_custom_targets[key];
+        entry.last_used_frame = m_surface_frame;
+        entry_ptr = &entry;
+        bool resized = false;
+        if (!entry.native_target.valid() || entry.native_target.has_depth() != with_depth) {
+            entry.native_target = m_gpu->create_offscreen_target(
+                target_w, target_h, bamboo::gpu::TextureFormat::RGBA8Unorm, with_depth);
+            resized = true;
+        } else if (entry.native_target.width() != target_w ||
+                   entry.native_target.height() != target_h) {
+            if (!m_gpu->resize_offscreen_target(entry.native_target, target_w, target_h)) {
+                entry.native_target = bamboo::gpu::OffscreenTarget{};
+            }
+            resized = true;
+        }
+        if (!entry.native_target.valid()) {
+            entry.failed = true;
+            if (!entry.logged_error) {
+                entry.logged_error = true;
+                BAMBOO_ERROR("external_dawn: failed to allocate offscreen target (%ux%u)",
+                             target_w, target_h);
+            }
+            return;
+        }
+        if (resized || !entry.native_raw_view ||
+            entry.width != target_w || entry.height != target_h) {
+            entry.native_raw_view = gpubridge::view(entry.native_target.color_view());
+            entry.raw_texture = gpubridge::texture(entry.native_target.color_texture());
+            entry.raw_view = entry.native_raw_view;
+            entry.width = target_w;
+            entry.height = target_h;
+            entry.native_texture_format = 0;
+            entry.native_shared.reset();
+            entry.composite_bg = wgpu::BindGroup();
+            entry.composite_bg_generation = 0;
+            entry.external_has_rendered = false;
+            entry.external_next_time = 0.0;
+        }
+        const uint64_t dev_gen = m_gpu->info().device_generation;
+        const bool first_device = (entry.external_device_generation == 0);
+        const bool device_switched = (!first_device && entry.external_device_generation != dev_gen);
+        const bool device_changed = first_device || device_switched;
+        if (device_switched) {
+            ext.notify_shutdown();
+            entry.external_has_rendered = false;
+        }
+        const uint64_t sig = ext.content_signature(op.custom_time);
+        const uint64_t gen = ext.generation();
+        const bool is_animated = ext.animated();
+        const float hz = ext.paint_hz();
+        bool due = !entry.external_has_rendered || resized || device_changed;
+        if (is_animated && hz > 0.0f) {
+            const double step = 1.0 / double(hz);
+            if (due || entry.external_gen != gen || entry.external_next_time <= 0.0 ||
+                op.custom_time >= entry.external_next_time - 0.0002) {
+                due = true;
+                if (entry.external_next_time <= 0.0 ||
+                    (op.custom_time - entry.external_next_time) > step * 4.0) {
+                    entry.external_next_time = op.custom_time + step;
+                } else {
+                    while (entry.external_next_time <= op.custom_time + 0.0002) {
+                        entry.external_next_time += step;
+                    }
+                }
+            }
+            m_next_animation_time = std::min(m_next_animation_time, entry.external_next_time);
+        } else {
+            entry.external_next_time = 0.0;
+            due = due || entry.external_sig != sig || is_animated;
+        }
+        if (due) {
+            bamboo::gpu::ExternalDawnContext ctx{};
+            ctx.instance = gpubridge::instance(*m_gpu).Get();
+            ctx.device = gpubridge::device(*m_gpu).Get();
+            ctx.queue = gpubridge::queue(*m_gpu).Get();
+            ctx.command_encoder = encoder.Get();
+            ctx.color_view = entry.native_raw_view.Get();
+            ctx.depth_view =
+                with_depth ? gpubridge::view(entry.native_target.depth_view()).Get() : nullptr;
+            ctx.width = target_w;
+            ctx.height = target_h;
+            ctx.color_format = bamboo::gpu::TextureFormat::RGBA8Unorm;
+            ctx.depth_format = bamboo::gpu::TextureFormat::Depth32Float;
+            ctx.sample_count = 1;
+            ctx.device_generation = dev_gen;
+            ctx.now_seconds = op.custom_time;
+            ctx.depth_enabled = with_depth;
+            ctx.resized = resized;
+            ctx.device_changed = device_changed;
+            std::string ext_error;
+            if (ext.record(ctx, &ext_error)) {
+                entry.external_sig = sig;
+                entry.external_gen = gen;
+                entry.external_device_generation = dev_gen;
+                entry.external_has_rendered = true;
+                entry.failed = false;
+                entry.logged_error = false;
+            } else {
+                entry.failed = true;
+                if (!entry.logged_error) {
+                    entry.logged_error = true;
+                    BAMBOO_ERROR("external_dawn: %s", ext_error.c_str());
+                }
+            }
+        }
+        if (entry.raw_view == nullptr) return;
     } else {
         return;
     }
@@ -794,6 +910,10 @@ void Renderer::execute_custom_surface_op(const BlurOp& op, wgpu::CommandEncoder&
     } else if (op.custom_source &&
                op.custom_source->kind() == CustomPaintKind::NativeSurface) {
         if (static_cast<const native::NativeSurface&>(*op.custom_source).premultiplied())
+            inst.xform[1] = 1.0f;
+    } else if (op.custom_source &&
+               op.custom_source->kind() == CustomPaintKind::ExternalDawn) {
+        if (static_cast<const bamboo::gpu::ExternalDawnSurface&>(*op.custom_source).premultiplied())
             inst.xform[1] = 1.0f;
     }
     if (op.custom_has_xform) {

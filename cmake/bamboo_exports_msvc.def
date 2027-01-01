@@ -4300,3 +4300,4 @@ EXPORTS
     "wgpuTextureViewAddRef"
     "wgpuTextureViewRelease"
     "wgpuTextureViewSetLabel"
+    "bamboo_external_dawn_wake_main_loop"

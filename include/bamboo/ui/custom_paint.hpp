@@ -24,7 +24,7 @@
 
 namespace bamboo {
 
-enum class CustomPaintKind : uint8_t { ShaderSurface, Canvas2D, Scene3D, NativeSurface };
+enum class CustomPaintKind : uint8_t { ShaderSurface, Canvas2D, Scene3D, NativeSurface, ExternalDawn };
 
 class CustomPaintSource {
 public:

@@ -562,6 +562,13 @@ private:
         uint64_t native_serial = 0;
         uint64_t native_shared_serial = 0;
         uint32_t native_texture_format = 0;
+        // ExternalDawnSurface: cached signature, invalidation generation,
+        // device generation, and fixed-grid animation deadline.
+        uint64_t external_sig = 0;
+        uint64_t external_gen = 0;
+        uint64_t external_device_generation = 0;
+        double external_next_time = 0.0;
+        bool external_has_rendered = false;
     };
     std::unordered_map<std::string, CustomSurfaceTarget> m_custom_targets;
     // Shared textures accessed by NativeSurface during this frame; end_access()

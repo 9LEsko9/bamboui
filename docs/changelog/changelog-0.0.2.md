@@ -9,6 +9,7 @@
 - Implemented the Linux open-file dialog through the XDG Desktop Portal over D-Bus/GIO (no GTK), restoring Ui::pick_file() on Linux with optional GIO support.
 - Added native Wayland support on Linux with correct fractional scaling (1.0–3.0x), runtime X11 fallback and compositor-owned move/resize for frameless windows.
 - Reduced animation CPU cost by 25–40% at 60 fps through an adaptive event-loop wait pacer, a reused per-thread ICU line-break iterator, cheaper node style/grid hashing defaults and resizing-only X11 pointer queries.
+- Reduced per-shape Canvas2D allocations for transformed shapes and made image-cache eviction sort once instead of rescanning the cache for every eviction.
 - Recovered and organized the benchmark suite in the repository with a new six-framework run (BamboUI, egui, iced, Rune, GPUI and Freya) and published the results in the docs and website.
 
 ## Bugs fixed / PRs accepted
@@ -27,6 +28,7 @@
 - Implemented Ui::pick_file() on Linux using the XDG Desktop Portal (GDBus/GIO, no GTK), with correct OpenFile/Response subscription, URI decoding and unit tests; based on the XDG Desktop Portal initiative and idea from [#18](https://github.com/Scrakk-Team/bamboui/pull/18). ([#21](https://github.com/Scrakk-Team/bamboui/pull/21); thanks [MSedgeMC](https://github.com/MSedgeMC))
 - Added native Wayland window support on Linux with fractional scaling, runtime backend selection (`BAMBOO_WINDOW_BACKEND`), a `BAMBOO_WAYLAND` build option, Wayland-safe vsync/shutdown/IBus cursor handling, and a GLFW 3.4 pointer-enter patch; CI and release workflows install the Wayland development packages. ([#23](https://github.com/Scrakk-Team/bamboui/pull/23); thanks [Lothnic](https://github.com/Lothnic))
 - Cut animation CPU by 25–40% at 60 fps: WaitPacer adapts the early wake-up margin to the measured OS wait delay (about 490 polls/s instead of ~49,000), ICU line-break iterators are reused per thread, Frame::create copies a static default Style, grid layout hashing covers only used tracks, and X11 pointer queries run only while resizing; perf_pacing adds WaitPacer coverage. ([#24](https://github.com/Scrakk-Team/bamboui/pull/24); thanks [Lothnic](https://github.com/Lothnic))
+- Reduced Canvas2D allocations for transformed shapes by transforming ellipse/rounded-rectangle point vectors in place and moving them into primitives, and changed ImageCache::collect_garbage to collect entries once, stable-sort by last_use and erase until the budget is met instead of rescanning the whole cache on each eviction. ([#30](https://github.com/Scrakk-Team/bamboui/pull/30); thanks [9LEsko9](https://github.com/9LEsko9))
 
 <!-- extended -->
 ## Extended version
@@ -67,6 +69,9 @@
 ### Event loop and text performance
 - Added WaitPacer (src/core/wait_pacer.hpp): measures how late glfwWaitEventsTimeout returns and keeps only the needed 0.05–1.0 ms early margin, removing the ~49,000/s busy-poll loop while keeping 60 Hz; event wake-ups and poll loops do not feed the delay estimate and stalls clamp the margin. perf_pacing adds synthetic 60 Hz, growing-delay and stall tests. ([#24](https://github.com/Scrakk-Team/bamboui/pull/24); thanks [Lothnic](https://github.com/Lothnic))
 - text_layout.cpp reuses one thread_local ICU UBreakIterator via ubrk_setText instead of opening one per changed string; Frame::create copies a static default Style, hash_style_layout hashes only the active grid tracks, and the X11 XQueryPointer recovery query only runs while m_window_resizing. Measured CPU share (1080×760, 60 fps): random_bench Wayland 9.2→5.6%, X11 6.8→3.6%; deep_tree_bench Wayland 10.2→6.3%, X11 7.8→4.7%. Frame rate/CPU on Windows and macOS were not measured yet. ([#24](https://github.com/Scrakk-Team/bamboui/pull/24); thanks [Lothnic](https://github.com/Lothnic))
+
+### Canvas and image cache
+- Canvas2D now transforms generated ellipse/rounded-rect geometry in place and moves the result into the primitive for non-axis-aligned fills and rectangle/ellipse strokes, avoiding a temporary vector allocation and copy per shape; output is unchanged. ImageCache::collect_garbage now gathers entry iterators once, stable-sorts by last_use and erases until the byte budget is met, replacing repeated full-cache LRU scans with one sort when multiple images must be evicted. ([#30](https://github.com/Scrakk-Team/bamboui/pull/30); thanks [9LEsko9](https://github.com/9LEsko9))
 
 ### Linux / Wayland
 - Linux builds now compile GLFW with both Wayland and X11 backends (`BAMBOO_WAYLAND`, on by default; missing libwayland/libxkbcommon development files warn and fall back to X11-only) and pick one at startup: Wayland in a Wayland session, X11 otherwise, with runtime fallback to X11 and an override via `BAMBOO_WINDOW_BACKEND=auto|x11|wayland`. ([#23](https://github.com/Scrakk-Team/bamboui/pull/23); thanks [Lothnic](https://github.com/Lothnic))

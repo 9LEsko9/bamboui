@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 3.22)
-project(BamboUI VERSION 0.0.1 LANGUAGES C CXX)
+project(BamboUI VERSION 0.0.2 LANGUAGES C CXX)
 
 if(APPLE)
     enable_language(OBJCXX)

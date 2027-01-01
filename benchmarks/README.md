@@ -74,6 +74,7 @@ options and requirements.
 | [`2026-12-19_frameworks`](results/2026-12-19_frameworks/README.md) | Recovered v4 automatic-retained measurements and baseline/after JSON; the narrative tables live in `docs/{en,es}/benchmarks/`. |
 | [`2026-12-31_frameworks-v5`](results/2026-12-31_frameworks-v5/README.md) | Six-framework **Sin ventaja** baseline run (BamboUI, egui, iced, Rune, GPUI, Freya) on random + deep-tree scenes; raw JSON, manifest and summary tables. |
 | [`2026-12-31_frameworks-v6-ventaja`](results/2026-12-31_frameworks-v6-ventaja/README.md) | Six-framework **Con ventaja** optimized run on the same fixed-layout scenes; raw JSON, manifest, summary tables and BamboUI paint-only A/B. |
+| [`2026-12-31_frameworks-v7`](results/2026-12-31_frameworks-v7/README.md) | Six-framework v7 run after the P0/P1 startup optimizations; mapped vs first-real-content startup metrics, CPU/memory, loader and Windows VM evidence. |
 
 ## Platform notes
 

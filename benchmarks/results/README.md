@@ -12,3 +12,7 @@
 - [`2026-12-31_frameworks-v6-ventaja`](2026-12-31_frameworks-v6-ventaja/README.md) —
   six-framework **Con ventaja** optimized run on the same fixed-layout scenes
   with raw JSON, manifest, summary tables and BamboUI paint-only A/B.
+- [`2026-12-31_frameworks-v7`](2026-12-31_frameworks-v7/README.md) —
+  six-framework v7 run after the P0/P1 startup optimizations, with separate
+  mapped-window and first-real-content startup metrics, fresh CPU/memory
+  samples and Windows VM evidence archived under `2026-12-31_startup-p0-p1`.

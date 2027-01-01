@@ -31,7 +31,8 @@ def med(values):
 
 def app_metrics(result, label):
     startup = result.get("startup", {}).get(label, [])
-    vis = [r.get("spawn_to_visible_ms") for r in startup]
+    vis = [r.get("spawn_to_mapped_ms", r.get("spawn_to_visible_ms")) for r in startup]
+    content = [r.get("spawn_to_first_content_ms") for r in startup]
     first_ms = [(r["first_render_us"] / 1000.0) if r.get("first_render_us") else None
                 for r in startup]
     scpu = [r.get("startup_cpu_s_until_visible") for r in startup]
@@ -40,6 +41,10 @@ def app_metrics(result, label):
         "spawn_to_visible_ms_median": med(vis),
         "spawn_to_visible_ms_min": round(min(vis), 3) if vis else None,
         "spawn_to_visible_ms_max": round(max(vis), 3) if vis else None,
+        "spawn_to_mapped_ms_median": med(vis),
+        "spawn_to_first_content_ms_median": med(content),
+        "spawn_to_first_content_ms_min": round(min(content), 3) if content else None,
+        "spawn_to_first_content_ms_max": round(max(content), 3) if content else None,
         "first_render_ms_median": med(first_ms),
         "startup_cpu_s_median": med(scpu),
     }
@@ -101,14 +106,15 @@ def main():
     lines = ["# Framework benchmark summary", ""]
     for scene in sorted({r["scene"] for r in rows}):
         lines += [f"## {scene}", "",
-                  "| framework | app | startup visible ms | first render ms | startup CPU s | "
+                  "| framework | app | mapped ms | first content ms | first render ms | startup CPU s | "
                   "idle CPU % | anim CPU % | idle RSS MiB | anim RSS MiB | anim PSS MiB | "
                   "trace CPU % (median) |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
         for r in sorted([r for r in rows if r["scene"] == scene],
                         key=lambda x: (x["app"] != "bamboui", x["app"])):
             lines.append(
-                "| {framework} | {app} | {spawn_to_visible_ms_median} | "
+                "| {framework} | {app} | {spawn_to_mapped_ms_median} | "
+                "{spawn_to_first_content_ms_median} | "
                 "{first_render_ms_median} | {startup_cpu_s_median} | "
                 "{idle_cpu_percent_median} | {animated_cpu_percent_median} | "
                 "{idle_rss_mb_median} | {animated_rss_mb_median} | "

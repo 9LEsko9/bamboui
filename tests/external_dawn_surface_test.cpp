@@ -668,6 +668,29 @@ int main() {
         check(stress_calls == 600, "500 random resizes completed cleanly");
     }
 
+    // 3g. Renderer shutdown notifies surfaces even after they leave the tree.
+    {
+        auto surf = std::make_shared<ExternalDawnSurface>();
+        int records = 0;
+        int shutdowns = 0;
+        surf->set_record_callback([&](const ExternalDawnContext&, std::string*) {
+            ++records;
+            return true;
+        });
+        surf->set_shutdown_callback([&]() { ++shutdowns; });
+        check(render_single_surface(renderer, device, surf, 32, 32, 2000.0, nullptr),
+              "detached-shutdown initial render");
+        auto other = std::make_shared<ExternalDawnSurface>();
+        other->set_record_callback([](const ExternalDawnContext&, std::string*) { return true; });
+        check(render_single_surface(renderer, device, other, 32, 32, 2000.1, nullptr),
+              "detached-shutdown frame without original surface");
+        renderer.notify_external_dawn_shutdown();
+        check(records == 1, "detached surface rendered once before removal");
+        check(shutdowns == 1, "detached external surface shutdown notified on renderer teardown");
+        renderer.notify_external_dawn_shutdown();
+        check(shutdowns == 1, "renderer shutdown notification is not repeated");
+    }
+
     std::printf("external dawn surface tests: %d failure(s)\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

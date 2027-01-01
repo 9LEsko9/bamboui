@@ -1,7 +1,7 @@
 ---
 title: "External Dawn Surface (custom WebGPU rendering)"
 group: guides
-order: 173
+order: 176
 summary: "Embed custom WebGPU/Dawn rendering pipelines inside a BamboUI window by sharing the host device, queue, and per-frame command encoder into an offscreen RGBA8Unorm + optional Depth32Float target with zero CPU readback."
 ---
 
@@ -132,7 +132,7 @@ Passed by `const` reference to `RecordFn` on the UI/render thread.
 | `command_encoder` | `WGPUCommandEncoderImpl*` | BamboUI's active per-frame command encoder. |
 | `color_view` | `WGPUTextureViewImpl*` | Offscreen color target view (`RGBA8Unorm`). |
 | `depth_view` | `WGPUTextureViewImpl*` | Offscreen depth view (`Depth32Float`) when `depth_enabled == true`, otherwise `nullptr`. |
-| `width`, `height` | `uint32_t` | Physical pixel dimensions of the offscreen target (clamped to `[1, 4096]`). |
+| `width`, `height` | `uint32_t` | Physical pixel dimensions of the offscreen target (clamped to `[1, gpu::GpuLimits::max_offscreen_dimension]`, default 4096 and configurable up to 16384). |
 | `color_format` | `TextureFormat` | Color attachment format (`TextureFormat::RGBA8Unorm`). |
 | `depth_format` | `TextureFormat` | Depth attachment format (`TextureFormat::Depth32Float`). |
 | `sample_count` | `uint32_t` | MSAA sample count (currently `1`). |
@@ -155,7 +155,7 @@ Implements `bamboo::CustomPaintSource` (`kind() == CustomPaintKind::ExternalDawn
 - `void set_animated(bool value)` — Continuous redraw mode (`false` = event-driven / on-demand).
 - `void set_paint_hz(float hz)` — Maximum redraw rate in Hz when animated (`0` = uncapped). Uses fixed-grid pacing to avoid drift.
 - `void invalidate() const` — Lock-free thread-safe content invalidation; marks the surface dirty for the next frame.
-- `static void wake_main_loop()` — Thread-safe wake-up for background worker threads in event-driven mode. Sets a pending atomic wake flag and posts an empty GLFW event so the main loop wakes for a paint pass without lost wake-ups.
+- `static void wake_main_loop()` — Thread-safe wake-up for background worker threads in event-driven mode. Sets a pending atomic wake flag and posts an empty GLFW event so the main loop wakes for a paint pass without lost wake-ups. Call it only while an `App::run` loop is active.
 
 ---
 
@@ -199,7 +199,7 @@ Always use the converting constructor (`wgpu::Device(ctx.device)`), never `Acqui
 1. **Shared Command Encoder:** `RecordFn` receives BamboUI's active per-frame `WGPUCommandEncoder`. All compute and render passes recorded inside `RecordFn` are ordered before BamboUI's UI compositing pass within the **same command buffer** and submitted in a single `wgpuQueueSubmit`.
 2. **Pass Closure Invariant:** Every `BeginRenderPass` or `BeginComputePass` opened inside `RecordFn` **must** have its matching `End()` called before `RecordFn` returns (including on error paths). Leaving an open pass invalidates the shared encoder for the rest of the frame.
 3. **Compute-to-Render Ordering:** You may record a compute pass followed by a render pass on `ctx.command_encoder` within the same `RecordFn`; WebGPU guarantees visibility of storage buffer writes between passes in the same encoder.
-4. **Thread Affinity:** `RecordFn`, `PostSubmitFn`, and `ShutdownFn` are always invoked on BamboUI's UI/render thread. Background threads may safely call `set_*_callback()`, `invalidate()`, and `ExternalDawnSurface::wake_main_loop()`, but must **not** call `RecordFn` or touch `command_encoder` directly.
+4. **Thread Affinity:** `RecordFn`, `PostSubmitFn`, and `ShutdownFn` are always invoked on BamboUI's UI/render thread. Background threads may safely call `set_*_callback()`, `invalidate()`, and `ExternalDawnSurface::wake_main_loop()`, but must **not** call `RecordFn`, read `error()`/`failed()`, or touch `command_encoder` directly. `error()` returns a reference to the UI-thread-owned error string; read it on the UI/render thread only.
 5. **Event-Driven Updates from Worker Threads:** To push new data from a background thread without spinning at 60 Hz:
    ```cpp
    // On worker thread after publishing new thread-safe data:
@@ -209,10 +209,27 @@ Always use the converting constructor (`wgpu::Device(ctx.device)`), never `Acqui
 
 ---
 
+## Memory and soak testing
+
+The API keeps no per-frame CPU allocations: offscreen color/depth targets are
+cached per surface and reused until resize/device change. The example supports
+a control mode for memory soak runs:
+
+```bash
+build/bamboo_external_dawn_surface_example --max-runtime 90 --fixed-info
+```
+
+With `--fixed-info` the sidebar text stays constant while the 3D surface keeps
+rendering; RSS stays flat (~25.7 MiB, +0.02 MiB over 70 s in the Linux control).
+Without it the example updates `Frames: N` twice per second, which introduces
+new strings into BamboUI's bounded text/layout caches (~+1.7 MiB over 70 s) —
+expected cache fill, not a resource leak in `ExternalDawnSurface`.
+
 ## Known Limitations
 
 - **Single-sample offscreen target:** `sample_count` is currently fixed at `1` (no host-managed MSAA resolve target). Applications needing MSAA can manage an internal multisampled texture and resolve into `ctx.color_view`.
 - **Fixed color/depth formats:** The offscreen color target is `RGBA8Unorm` and the optional depth target is `Depth32Float`.
 - **Host device limits and features:** External renderers inherit the Dawn limits and features enabled by BamboUI's `gpu::Device`. Applications requiring optional WebGPU features (such as `TimestampQuery`) should probe `wgpu::Device::HasFeature()` at runtime rather than assuming availability.
 - **No external swapchain ownership:** BamboUI always owns the window swapchain and presentation timing. `PostSubmitFn` fires after queue submission, not after GPU execution completion or vsync presentation.
-- **Detached surface shutdown notification:** `ShutdownFn` is automatically invoked on application exit for surfaces currently attached to the active UI tree; if your application detaches a surface from the UI tree before shutdown, release its GPU resources before destroying the window.
+- **Validation status:** tested on Linux/X11 with Vulkan; Windows MSVC cross-build links the DLL, tests and example (Wine runs the test suite and skips GPU cases when no adapter is available); macOS not yet tested.
+- **Detached surface shutdown notification:** the renderer remembers every `ExternalDawnSurface` painted at least once (as a weak reference, without extending its lifetime). On application exit `ShutdownFn` is invoked even if the surface was detached from the UI tree after being painted. A surface that was never painted never recorded, so you still own any resources created before its first frame; release those yourself. On a `device_generation` change, attached surfaces are notified immediately and recreate resources on the next recorded frame.

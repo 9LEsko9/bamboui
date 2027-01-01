@@ -271,6 +271,7 @@ struct AppState {
     uint64_t submits = 0;
     uint64_t smoke_frames = 0;
     double max_runtime_s = 0.0;
+    bool fixed_info = false;
     uint32_t vp_w = 0;
     uint32_t vp_h = 0;
     double last_ui_sync_s = -1.0;
@@ -290,6 +291,10 @@ int main(int argc, char** argv) {
             state->max_runtime_s = std::stod(argv[++i]);
         } else if (arg == "--static") {
             state->spinning = false;
+        } else if (arg == "--fixed-info") {
+            // Soak-test control: keep the sidebar text constant while the
+            // surface still renders so layout/shaping caches can be isolated.
+            state->fixed_info = true;
         }
     }
 
@@ -440,8 +445,14 @@ int main(int argc, char** argv) {
             });
 
         char info_buf[96];
-        std::snprintf(info_buf, sizeof(info_buf), "Viewport: %ux%u | Frames: %llu",
-                      state->vp_w, state->vp_h, static_cast<unsigned long long>(state->frames));
+        if (state->fixed_info) {
+            std::snprintf(info_buf, sizeof(info_buf), "Viewport: %ux%u | Frames: fixed",
+                          state->vp_w, state->vp_h);
+        } else {
+            std::snprintf(info_buf, sizeof(info_buf), "Viewport: %ux%u | Frames: %llu",
+                          state->vp_w, state->vp_h,
+                          static_cast<unsigned long long>(state->frames));
+        }
 
         auto sidebar = div()
             .w(px(280.0f))

@@ -2423,6 +2423,9 @@ void Renderer::paint(const Frame& frame, NodeId id, float opacity, float scale,
         const Rect visible = has_clip ? intersect_rect(box, clip) : box;
         if (on_screen(box) && visible.w > 0.0f && visible.h > 0.0f &&
             (!m_partial || damage_intersects(box))) {
+            if (node.custom_paint->kind() == CustomPaintKind::ExternalDawn) {
+                remember_external_dawn_source(node.custom_paint);
+            }
             if (node.custom_paint->kind() == CustomPaintKind::Canvas2D) {
                 paint_canvas_batches(
                     static_cast<const canvas::Canvas2D&>(*node.custom_paint), box, node.rect,

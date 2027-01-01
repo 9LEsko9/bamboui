@@ -101,6 +101,12 @@ public:
     // lazily on the next rendered frame.
     void trim_memory();
 
+    // Invokes ShutdownFn on every ExternalDawnSurface painted since the last
+    // call (including surfaces later detached from the UI tree) before the
+    // host destroys the shared WGPUDevice. Idempotent per surface until it
+    // records again.
+    void notify_external_dawn_shutdown();
+
     // Absolute monotonic deadline of the next animated-image frame. Infinity
     // when the last painted scene had no animation.
     [[nodiscard]] double next_animation_time() const { return m_next_animation_time; }
@@ -344,6 +350,8 @@ private:
                                 const wgpu::BindGroup& globals_bg, float scale);
     void execute_custom_surface_op(const BlurOp& op, wgpu::CommandEncoder& encoder,
                                    const wgpu::BindGroup& globals_bg, float scale);
+    void remember_external_dawn_source(
+        const std::shared_ptr<const CustomPaintSource>& source);
     void execute_custom_post_op(const BlurOp& op, wgpu::CommandEncoder& encoder,
                                 const wgpu::BindGroup& globals_bg, float scale);
     void ensure_post_effect_layout();
@@ -571,6 +579,11 @@ private:
         bool external_has_rendered = false;
     };
     std::unordered_map<std::string, CustomSurfaceTarget> m_custom_targets;
+    // Weak references to every ExternalDawnSurface painted at least once, so
+    // shutdown can notify detached surfaces too without extending lifetime.
+    std::unordered_map<const CustomPaintSource*,
+                       std::weak_ptr<const CustomPaintSource>>
+        m_external_dawn_sources;
     // Shared textures accessed by NativeSurface during this frame; end_access()
     // runs after the frame's command buffer is submitted.
     std::vector<std::shared_ptr<bamboo::gpu::SharedTexture>> m_pending_native_shared_textures;

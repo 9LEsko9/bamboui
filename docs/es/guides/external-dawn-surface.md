@@ -1,7 +1,7 @@
 ---
 title: "Superficie Dawn externa (renderizado WebGPU personalizado)"
 group: guides
-order: 173
+order: 176
 summary: "Incrusta pipelines de renderizado WebGPU/Dawn personalizados dentro de una ventana BamboUI compartiendo el device, la queue y el command encoder por frame en un target offscreen RGBA8Unorm + Depth32Float opcional sin readback a CPU."
 ---
 
@@ -132,7 +132,7 @@ Se pasa por referencia `const` a `RecordFn` en el hilo de UI/renderizado.
 | `command_encoder` | `WGPUCommandEncoderImpl*` | Command encoder activo del frame en BamboUI. |
 | `color_view` | `WGPUTextureViewImpl*` | Vista del target de color offscreen (`RGBA8Unorm`). |
 | `depth_view` | `WGPUTextureViewImpl*` | Vista de profundidad (`Depth32Float`) si `depth_enabled == true`, en caso contrario `nullptr`. |
-| `width`, `height` | `uint32_t` | Dimensiones en píxeles físicos del target offscreen (acotadas a `[1, 4096]`). |
+| `width`, `height` | `uint32_t` | Dimensiones en píxeles físicos del target offscreen (acotadas a `[1, gpu::GpuLimits::max_offscreen_dimension]`, 4096 por defecto y configurable hasta 16384). |
 | `color_format` | `TextureFormat` | Formato del adjunto de color (`TextureFormat::RGBA8Unorm`). |
 | `depth_format` | `TextureFormat` | Formato del adjunto de profundidad (`TextureFormat::Depth32Float`). |
 | `sample_count` | `uint32_t` | Número de muestras MSAA (actualmente `1`). |
@@ -155,7 +155,7 @@ Implementa `bamboo::CustomPaintSource` (`kind() == CustomPaintKind::ExternalDawn
 - `void set_animated(bool value)` — Modo de redibujado continuo (`false` = bajo demanda / dirigido por eventos).
 - `void set_paint_hz(float hz)` — Frecuencia máxima en Hz cuando está animado (`0` = sin límite). Usa ritmo de rejilla fija para evitar deriva.
 - `void invalidate() const` — Invalidación sin bloqueos y segura entre hilos; marca la superficie para redibujar en el siguiente frame.
-- `static void wake_main_loop()` — Despertar seguro entre hilos para hilos de fondo en modo dirigido por eventos. Activa un flag atómico y publica un evento vacío en GLFW evitando despertares perdidos.
+- `static void wake_main_loop()` — Despertar seguro entre hilos para hilos de fondo en modo dirigido por eventos. Activa un flag atómico y publica un evento vacío en GLFW evitando despertares perdidos. Llamarlo solo mientras un bucle `App::run` esté activo.
 
 ---
 
@@ -199,7 +199,7 @@ Usa siempre el constructor de conversión (`wgpu::Device(ctx.device)`), nunca `A
 1. **Command Encoder compartido:** `RecordFn` recibe el `WGPUCommandEncoder` activo del frame de BamboUI. Todos los pases de cómputo y renderizado grabados dentro de `RecordFn` se ordenan antes del pase de composición de la UI dentro del **mismo command buffer** y se envían en un único `wgpuQueueSubmit`.
 2. **Invariante de cierre de pases:** Cada `BeginRenderPass` o `BeginComputePass` abierto dentro de `RecordFn` **debe** cerrarse con `End()` antes de retornar (incluso en rutas de error). Dejar un pase abierto invalida el encoder compartido para el resto del frame.
 3. **Orden cómputo-a-renderizado:** Puedes grabar un pase de cómputo seguido de un pase de renderizado en `ctx.command_encoder` dentro de la misma llamada a `RecordFn`; WebGPU garantiza la visibilidad de escrituras en buffers de almacenamiento entre pases del mismo encoder.
-4. **Afinidad de hilos:** `RecordFn`, `PostSubmitFn` y `ShutdownFn` se invocan siempre en el hilo de UI/renderizado de BamboUI. Los hilos de fondo pueden llamar de forma segura a `set_*_callback()`, `invalidate()` y `ExternalDawnSurface::wake_main_loop()`, pero **no** deben invocar `RecordFn` ni usar `command_encoder` directamente.
+4. **Afinidad de hilos:** `RecordFn`, `PostSubmitFn` y `ShutdownFn` se invocan siempre en el hilo de UI/renderizado de BamboUI. Los hilos de fondo pueden llamar de forma segura a `set_*_callback()`, `invalidate()` y `ExternalDawnSurface::wake_main_loop()`, pero **no** deben invocar `RecordFn`, leer `error()`/`failed()` ni usar `command_encoder` directamente. `error()` devuelve una referencia al string de error propiedad del hilo de UI; leerlo solo en el hilo de UI/renderizado.
 5. **Actualizaciones dirigidas por eventos desde hilos de fondo:**
    ```cpp
    // En el hilo de fondo tras publicar datos nuevos de forma segura:
@@ -209,10 +209,28 @@ Usa siempre el constructor de conversión (`wgpu::Device(ctx.device)`), nunca `A
 
 ---
 
+## Memoria y pruebas de soak
+
+La API no conserva allocaciones CPU por frame: los targets offscreen de color y
+profundidad se cachean por superficie y se reutilizan hasta un resize o cambio
+de dispositivo. El ejemplo incluye un modo de control para pruebas de memoria:
+
+```bash
+build/bamboo_external_dawn_surface_example --max-runtime 90 --fixed-info
+```
+
+Con `--fixed-info` el texto de la barra lateral queda constante mientras la
+superficie 3D sigue renderizando; la RSS se mantiene plana (~25,7 MiB, +0,02 MiB
+en 70 s en el control Linux). Sin él, el ejemplo actualiza `Frames: N` dos
+veces por segundo, lo que introduce strings nuevos en las cachés acotadas de
+texto/layout de BamboUI (~+1,7 MiB en 70 s): es llenado esperado de caché, no
+una fuga de `ExternalDawnSurface`.
+
 ## Limitaciones conocidas
 
 - **Target offscreen de una muestra:** `sample_count` es actualmente `1` (no hay target MSAA gestionado por el host). Las aplicaciones que necesiten MSAA pueden usar una textura multimuestra propia y resolverla en `ctx.color_view`.
 - **Formatos fijos de color y profundidad:** El target de color offscreen es `RGBA8Unorm` y el target opcional de profundidad es `Depth32Float`.
 - **Límites y características del dispositivo del host:** Los renderers externos heredan los límites y características activados por `gpu::Device` de BamboUI. Quienes requieran características opcionales de WebGPU (como `TimestampQuery`) deben consultarlas con `wgpu::Device::HasFeature()` en tiempo de ejecución.
 - **Sin propiedad del swapchain:** BamboUI siempre controla el swapchain de la ventana y el ritmo de presentación. `PostSubmitFn` se ejecuta tras el envío a la cola GPU, no tras la finalización en GPU ni el vsync.
-- **Notificación de cierre para superficies desconectadas:** `ShutdownFn` se invoca automáticamente al cerrar la aplicación para las superficies presentes en el árbol activo de UI; si la aplicación desconecta una superficie del árbol antes del cierre, debe liberar sus recursos GPU antes de destruir la ventana.
+- **Estado de validación:** probado en Linux/X11 con Vulkan; el cross-build MSVC de Windows enlaza la DLL, los tests y el ejemplo (Wine corre la suite y omite los casos GPU si no hay adaptador); macOS aún no está probado.
+- **Notificación de cierre para superficies desconectadas:** el renderer recuerda cada `ExternalDawnSurface` pintada al menos una vez (como referencia débil, sin extender su vida). Al cerrar la aplicación se invoca `ShutdownFn` aunque la superficie se haya desconectado del árbol después de pintarse. Una superficie que nunca se pintó no llegó a grabar, así que sigue siendo tu responsabilidad liberar los recursos creados antes del primer frame. Ante un cambio de `device_generation`, las superficies adjuntas se notifican de inmediato y recrean recursos en el siguiente frame grabado.

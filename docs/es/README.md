@@ -99,6 +99,7 @@ int main() {
 | [Canvas 2D](guides/canvas-2d.md) | API imperativa `Canvas2D`, compilación al batch SDF / instancing AA analítico / triángulos / glifos / imágenes, presets JSON y componente `canvas`. |
 | [Scene 3D](guides/scene-3d.md) | Módulo `scene3d` sobre `bamboo::gpu`: mallas, cámara, luces, depth, materiales custom, instancing y `scenes/*.json`. |
 | [Superficies nativas](guides/native-surfaces.md) | Incrusta plugins nativos externos (.so/.dll/.dylib) como nodos: ABI C `bamboo_native_plugin_query`, `NativeModule`/`NativeSurface`, PIXELS, SHARED_TEXTURE (DMA-BUF/EGLImage/DXGI/IOSurface), PRIMITIVES a Canvas2D, API GPU_COMMANDS C, entrada/IME/foco, importación/fallback de texturas compartidas y componente `native_surface`. |
+| [Superficies Dawn externas](guides/external-dawn-surface.md) | API `ExternalDawnSurface` en proceso: pases WebGPU render/compute propios sobre el device, la queue y el encoder por frame de Dawn de BamboUI, Depth32Float opcional, invalidación/wake por eventos, ciclo de resize/device y composición sin readback a CPU. |
 | [Efectos post-proceso](guides/custom-effects.md) | `shaders/effects/<id>/effect.json`, pases WGSL ping-pong, `PostEffectChain` y CRT/dither/bloom. |
 | [Portar React Bits](guides/porting-reactbits.md) | Réplicas 1:1 de 8 fondos y 5 componentes React Bits, fuentes exactas, defaults reales, licencia MIT + Commons Clause v1.0, mapeos y límites. |
 | [Imágenes, iconos y formas](guides/images-icons-shapes.md) | `imagecontainer`, `gifviewer`, el pack de iconos SVG, `shapes` y blur de fondo. |

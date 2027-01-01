@@ -95,7 +95,9 @@ public:
     [[nodiscard]] uint64_t id() const { return m_id; }
 
     // Thread-safe callback registration. Callbacks are invoked on the UI/render
-    // thread outside internal locks.
+    // thread outside internal locks. failed()/error() are also UI/render-thread
+    // state: read them from that thread only (record(), frame_complete() and
+    // notify_shutdown() are UI/render-thread only).
     void set_record_callback(RecordFn fn) {
         std::lock_guard<std::mutex> lock(m_cb_mutex);
         m_record = std::move(fn);
@@ -142,7 +144,8 @@ public:
 
     // Thread-safe wake-up for background worker threads in event-driven mode.
     // Sets a pending atomic flag and posts an empty event to wake the main loop
-    // for a paint-only pass without lost wake-ups.
+    // for a paint-only pass without lost wake-ups. Call only while an App::run
+    // loop is active.
     static void wake_main_loop() { bamboo_external_dawn_wake_main_loop(); }
 
     [[nodiscard]] bool with_depth() const { return m_with_depth.load(std::memory_order_acquire); }

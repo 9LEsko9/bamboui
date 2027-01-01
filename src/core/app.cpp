@@ -31,7 +31,6 @@
 #include <bamboo/scene3d/SceneLibrary.hpp>
 #include <bamboo/canvas/CanvasPreset.hpp>
 #include <bamboo/devtools/devtools.hpp>
-#include <bamboo/gpu/ExternalDawnSurface.hpp>
 #include <bamboo/ime/ImeConfig.hpp>
 #include <bamboo/ime/ImeKeyMap.hpp>
 #include <bamboo/ime/ImeService.hpp>
@@ -6916,14 +6915,9 @@ int App::run(const WindowOptions& options, const Theme& theme,
     if (state.m_resize_h_cursor) glfwDestroyCursor(state.m_resize_h_cursor);
     if (state.m_resize_v_cursor) glfwDestroyCursor(state.m_resize_v_cursor);
     if (state.m_crosshair_cursor) glfwDestroyCursor(state.m_crosshair_cursor);
-    // Notify external Dawn surfaces to release device-owned GPU resources before
-    // BamboUI tears down the shared WGPUDevice.
-    for (NodeId id = 0; id < state.frame.node_count(); ++id) {
-        const Node& node = state.frame.node(id);
-        if (node.custom_paint && node.custom_paint->kind() == CustomPaintKind::ExternalDawn) {
-            static_cast<const bamboo::gpu::ExternalDawnSurface&>(*node.custom_paint).notify_shutdown();
-        }
-    }
+    // Notify every external Dawn surface painted since startup (including ones
+    // later detached from the UI tree) before tearing down the shared device.
+    state.m_renderer.notify_external_dawn_shutdown();
     // Dawn surface/device and the borrowed Cocoa layer must be torn down while
     // the GLFW NSView still exists.
     state.m_gpu.shutdown();

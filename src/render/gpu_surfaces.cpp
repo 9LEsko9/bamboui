@@ -273,6 +273,37 @@ void Renderer::ensure_custom_surface_pipelines() {
                              m_shader_surface_layout.valid();
 }
 
+void Renderer::remember_external_dawn_source(
+    const std::shared_ptr<const CustomPaintSource>& source) {
+    if (!source || source->kind() != CustomPaintKind::ExternalDawn) return;
+    if (m_external_dawn_sources.size() > 32) {
+        for (auto it = m_external_dawn_sources.begin();
+             it != m_external_dawn_sources.end();) {
+            if (it->second.expired() || it->second.lock().get() != it->first) {
+                it = m_external_dawn_sources.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    m_external_dawn_sources[source.get()] = source;
+}
+
+void Renderer::notify_external_dawn_shutdown() {
+    std::vector<std::shared_ptr<const CustomPaintSource>> live;
+    live.reserve(m_external_dawn_sources.size());
+    for (const auto& [raw, weak] : m_external_dawn_sources) {
+        (void)raw;
+        if (auto source = weak.lock()) live.push_back(std::move(source));
+    }
+    m_external_dawn_sources.clear();
+    for (const auto& source : live) {
+        if (source && source->kind() == CustomPaintKind::ExternalDawn) {
+            static_cast<const bamboo::gpu::ExternalDawnSurface&>(*source).notify_shutdown();
+        }
+    }
+}
+
 void Renderer::begin_custom_surface_frame() {
     ++m_surface_frame;
     m_surface_instance_slots = 0;

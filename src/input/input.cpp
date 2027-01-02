@@ -81,8 +81,13 @@ bool reachable(const Frame& frame, NodeId child, bool contains, float x, float y
 // Effective paint layer, matching the renderer's nested stacking-context rule.
 int effective_layer(const Frame& frame, NodeId id) {
     int layer = 0;
+    bool layered = false;
     for (NodeId cur = id; cur != kInvalidNode; cur = frame.node(cur).parent) {
-        layer = std::max(layer, frame.node(cur).style.index);
+        const int index = frame.node(cur).style.index;
+        if (index != 0 && (!layered || index >= layer)) {
+            layer = index;
+            layered = true;
+        }
     }
     return layer;
 }
@@ -104,7 +109,7 @@ bool layer_contains_point(const Frame& frame, int layer, float x, float y) {
 // Layers paint in ascending order, so the top one answers the pointer first:
 // an open menu sits above every base-layer row behind it, not under it.
 std::vector<int> layers_desc(const Frame& frame) {
-    std::vector<int> out{0};
+    std::vector<int> out;
     for (NodeId id = 0; id < frame.node_count(); ++id) {
         const int index = effective_layer(frame, id);
         if (index != 0 && std::find(out.begin(), out.end(), index) == out.end()) {
@@ -112,6 +117,7 @@ std::vector<int> layers_desc(const Frame& frame) {
         }
     }
     std::sort(out.begin(), out.end(), [](int a, int b) { return a > b; });
+    out.push_back(0);
     return out;
 }
 

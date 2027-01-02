@@ -1581,6 +1581,31 @@ int main() {
           "the highest index wins hit-testing over tree order");
     bamboo::detail::set_frame(nullptr);
 
+    bamboo::Frame negative_layer_frame;
+    negative_layer_frame.begin(300.0f, 200.0f, 13);
+    bamboo::detail::set_frame(&negative_layer_frame);
+    bamboo::Element negative_root = bamboo::div().size_full();
+    bamboo::Element negative_card = bamboo::div()
+                                        .absolute()
+                                        .left(10.0f)
+                                        .top(10.0f)
+                                        .w(bamboo::px(120.0f))
+                                        .h(bamboo::px(80.0f))
+                                        .index(-5);
+    bamboo::Element base_card = bamboo::div()
+                                    .absolute()
+                                    .left(10.0f)
+                                    .top(10.0f)
+                                    .w(bamboo::px(120.0f))
+                                    .h(bamboo::px(80.0f));
+    negative_root.child(negative_card).child(base_card);
+    negative_layer_frame.append(negative_layer_frame.root(), negative_root.id());
+    bamboo::layout::compute(negative_layer_frame, negative_layer_frame.root(), 300.0f, 200.0f,
+                            1.0f);
+    check(bamboo::input::hit_test(negative_layer_frame, 20.0f, 20.0f) == negative_card.id(),
+          "negative paint layers stay above the base hit layer");
+    bamboo::detail::set_frame(nullptr);
+
     // User-resized boxes stay inside a parent with a definite size and stay
     // free on axes the parent sizes from its content.
     bamboo::Frame resize_frame;

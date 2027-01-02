@@ -1448,7 +1448,7 @@ add_test(NAME gpu_layer COMMAND bamboo_gpu_layer_tests)
 # Startup performance contract: CPU first-frame composition, lazy pipeline
 # compilation and loader hygiene (hidden third-party symbols, lazy ICU/GIO/SSL).
 add_executable(bamboo_startup_perf_tests tests/startup_perf_test.cpp)
-target_link_libraries(bamboo_startup_perf_tests PRIVATE bamboo ${CMAKE_DL_LIBS})
+target_link_libraries(bamboo_startup_perf_tests PRIVATE bamboo bamboo_dawn ${CMAKE_DL_LIBS})
 target_include_directories(bamboo_startup_perf_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src ${BAMBOO_DAWN_ROOT}/include)
 add_test(NAME startup_perf COMMAND bamboo_startup_perf_tests)

@@ -27,6 +27,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string>
 
 namespace {
@@ -143,6 +144,13 @@ struct VSOut { @builtin(position) pos: vec4<f32> };
     device->write_buffer(uniform, 0,
                          std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(color),
                                                  sizeof(color)));
+    const uint8_t one = 1;
+    const uint8_t two[2] = {1, 2};
+    device->write_buffer(uniform, std::numeric_limits<uint64_t>::max(),
+                         std::span<const uint8_t>(&one, 1));
+    device->write_buffer(uniform, uniform.size() - 1, std::span<const uint8_t>(two, 2));
+    check(uniform.valid() && uniform.size() == 16,
+          "oversized buffer writes are rejected without wrapping");
     BindGroupEntry entry;
     entry.binding = 0;
     entry.kind = BindGroupEntry::Kind::Buffer;
@@ -202,9 +210,13 @@ struct VSOut { @builtin(position) pos: vec4<f32> };
     check(pixels.size() == 32u * 32u * 4u, "readback returns RGBA pixels");
     if (pixels.size() == 32u * 32u * 4u) {
         const uint8_t* p = pixels.data() + (16u * 32u + 16u) * 4u;
-        check(near(float(p[0]), 255.0f) && near(float(p[1]), 128.0f) &&
-                  near(float(p[2]), 64.0f) && near(float(p[3]), 255.0f),
-              "offscreen pass writes the uniform color");
+        if (device->info().adapter_name == "Null backend") {
+            std::printf("SKIP offscreen color check: Null backend has no raster output\n");
+        } else {
+            check(near(float(p[0]), 255.0f) && near(float(p[1]), 128.0f) &&
+                      near(float(p[2]), 64.0f) && near(float(p[3]), 255.0f),
+                  "offscreen pass writes the uniform color");
+        }
     }
 
     // Resource copies share the owning device state and stay valid.
@@ -215,6 +227,16 @@ struct VSOut { @builtin(position) pos: vec4<f32> };
                                                              TextureUsage::CopyDst,
                                                          "test"});
     check(texture.valid() && texture.width() == 8, "texture wrapper exposes dimensions");
+    Texture float_texture = device->create_texture(
+        TextureDesc{8, 8, TextureFormat::RGBA16Float,
+                    TextureUsage::TextureBinding | TextureUsage::RenderAttachment |
+                        TextureUsage::CopySrc | TextureUsage::CopyDst,
+                    "float readback guard"});
+    check(float_texture.valid(), "float texture created for readback guard");
+    if (float_texture.valid()) {
+        check(device->read_pixels(float_texture).empty(),
+              "readback rejects non-8-bit color formats");
+    }
     Sampler sampler = device->create_sampler();
     check(sampler.valid(), "sampler created");
 

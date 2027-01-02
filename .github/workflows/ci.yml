@@ -191,7 +191,8 @@ jobs:
             "bamboo_native_surface_tests",
             "bamboo_native_surface_test_plugin",
             "bamboo_native_surface_bad_plugin",
-            "bamboo_shared_texture_tests", "bamboo_iconpack"
+            "bamboo_shared_texture_tests", "bamboo_external_dawn_surface_tests",
+            "bamboo_iconpack"
           )
           # hot_reload compiles with POSIX compiler flags; app_metadata_tool
           # exercises Linux XDG/AppImage staging with /bin/true. Both are

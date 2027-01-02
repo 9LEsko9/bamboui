@@ -279,8 +279,8 @@ void test_bindings() {
           "initial bounds binding applied");
     input::BoundsIndex hit_index;
     hit_index.ensure(f);
-    check(hit_index.absolute_contains(fill_id, f.node(fill_id).rect.x + 35.0f,
-                                      f.node(fill_id).rect.y + 5.0f),
+    check(hit_index.contains(fill_id, f.node(fill_id).rect.x + 35.0f,
+                            f.node(fill_id).rect.y + 5.0f),
           "bounds index sees initial bound");
     (void)gen;
 
@@ -297,8 +297,9 @@ void test_bindings() {
     auto u2 = engine.evaluate(f, &width_sig, nullptr, true, true);
     check(u2.changed && !u2.layout_changed, "bounds binding is retained geometry");
     check(near(f.node(fill_id).rect.w, 95.0f), "bounds binding updated rect");
-    check(hit_index.absolute_contains(fill_id, f.node(fill_id).rect.x + 90.0f,
-                                      f.node(fill_id).rect.y + 5.0f),
+    hit_index.ensure(f);
+    check(hit_index.contains(fill_id, f.node(fill_id).rect.x + 90.0f,
+                             f.node(fill_id).rect.y + 5.0f),
           "bounds index refreshes after live bounds binding");
     check(!u2.damage.empty(), "bounds binding produces damage");
 

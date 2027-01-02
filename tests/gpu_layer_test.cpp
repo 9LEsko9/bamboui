@@ -237,6 +237,14 @@ struct VSOut { @builtin(position) pos: vec4<f32> };
         check(device->read_pixels(float_texture).empty(),
               "readback rejects non-8-bit color formats");
     }
+    Texture no_copy_texture = device->create_texture(
+        TextureDesc{8, 8, TextureFormat::RGBA8Unorm, TextureUsage::TextureBinding,
+                    "readback usage guard"});
+    check(no_copy_texture.valid(), "texture without copy source usage created");
+    if (no_copy_texture.valid()) {
+        check(device->read_pixels(no_copy_texture).empty(),
+              "readback rejects textures without CopySrc usage");
+    }
     Sampler sampler = device->create_sampler();
     check(sampler.valid(), "sampler created");
 

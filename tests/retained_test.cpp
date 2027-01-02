@@ -24,6 +24,7 @@
 
 #include "core/bindings.hpp"
 #include "core/retained.hpp"
+#include "input/bounds_index.hpp"
 #include "layout/layout.hpp"
 #include "text/text_internal.hpp"
 
@@ -276,6 +277,11 @@ void test_bindings() {
     const NodeId box_id = find_key(f, "box");
     check(fill_id != kInvalidNode && near(f.node(fill_id).rect.w, 40.0f),
           "initial bounds binding applied");
+    input::BoundsIndex hit_index;
+    hit_index.ensure(f);
+    check(hit_index.absolute_contains(fill_id, f.node(fill_id).rect.x + 35.0f,
+                                      f.node(fill_id).rect.y + 5.0f),
+          "bounds index sees initial bound");
     (void)gen;
 
     // Paint-only style binding.
@@ -291,6 +297,9 @@ void test_bindings() {
     auto u2 = engine.evaluate(f, &width_sig, nullptr, true, true);
     check(u2.changed && !u2.layout_changed, "bounds binding is retained geometry");
     check(near(f.node(fill_id).rect.w, 95.0f), "bounds binding updated rect");
+    check(hit_index.absolute_contains(fill_id, f.node(fill_id).rect.x + 90.0f,
+                                      f.node(fill_id).rect.y + 5.0f),
+          "bounds index refreshes after live bounds binding");
     check(!u2.damage.empty(), "bounds binding produces damage");
 
     // Text binding with constrained width (box is column stretch).

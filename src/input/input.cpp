@@ -80,18 +80,9 @@ bool reachable(const Frame& frame, NodeId child, bool contains, float x, float y
 
 // Effective paint layer, matching the renderer's nested stacking-context rule.
 int effective_layer(const Frame& frame, NodeId id) {
-    std::vector<NodeId> path;
-    for (NodeId cur = id; cur != kInvalidNode; cur = frame.node(cur).parent) {
-        path.push_back(cur);
-    }
     int layer = 0;
-    bool layered = false;
-    for (auto it = path.rbegin(); it != path.rend(); ++it) {
-        const int index = frame.node(*it).style.index;
-        if (index != 0 && (!layered || index >= layer)) {
-            layer = index;
-            layered = true;
-        }
+    for (NodeId cur = id; cur != kInvalidNode; cur = frame.node(cur).parent) {
+        layer = std::max(layer, frame.node(cur).style.index);
     }
     return layer;
 }

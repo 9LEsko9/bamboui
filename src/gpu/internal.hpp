@@ -224,6 +224,9 @@ struct Access {
     static wgpu::Texture texture(const Texture& t) {
         return t.handle_ ? t.handle_->texture : wgpu::Texture{};
     }
+    static uint32_t texture_usage(const Texture& t) {
+        return t.handle_ ? t.handle_->usage : 0;
+    }
     static wgpu::TextureView view(const TextureView& v) {
         return v.handle_ ? v.handle_->view : wgpu::TextureView{};
     }

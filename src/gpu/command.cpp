@@ -135,6 +135,9 @@ std::vector<uint8_t> Device::read_pixels(const Texture& texture) const {
         texture.format() != TextureFormat::BGRA8Unorm) {
         return out;
     }
+    if ((detail::Access::texture_usage(texture) & uint32_t(TextureUsage::CopySrc)) == 0) {
+        return out;
+    }
     const uint32_t w = texture.width();
     const uint32_t h = texture.height();
     const uint64_t bytes_per_row = ((uint64_t(w) * 4u + 255u) / 256u) * 256u;

@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -274,7 +275,10 @@ bamboo_native_result c_write_texture(void* host, bamboo_native_gpu_texture handl
     if (!s || !data || width == 0 || height == 0) return BAMBOO_NATIVE_ERROR_INVALID_ARGUMENT;
     gpu::Texture* texture = s->typed<gpu::Texture>(handle, GpuSession::Resource::Kind::Texture);
     if (!texture || !texture->valid()) return BAMBOO_NATIVE_ERROR_INVALID_ARGUMENT;
-    if (bytes_per_row < width * 4u || data_size < uint64_t(bytes_per_row) * height) {
+    const uint64_t min_row = uint64_t(width) * 4u;
+    const uint64_t required = uint64_t(bytes_per_row) * uint64_t(height);
+    if (uint64_t(bytes_per_row) < min_row || required > data_size ||
+        data_size > std::numeric_limits<size_t>::max()) {
         s->set_error("gpu: write_texture data is smaller than rows*stride");
         return BAMBOO_NATIVE_ERROR_INVALID_ARGUMENT;
     }

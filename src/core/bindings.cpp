@@ -290,6 +290,7 @@ void BindingEngine::apply_entry(Frame& frame, const Entry& e, bool record_damage
             const Rect next = e.eval_bounds(old_rect, parent);
             if (rect_near(old_rect, next)) return;
             node.rect = next;
+            frame.bump_layout_epoch();
             update.changed = true;
             if (record_damage) {
                 append_damage(update, render::style_visual_bounds(old_rect, node.style));

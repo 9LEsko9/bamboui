@@ -101,7 +101,7 @@ bool Device::resize_offscreen_target(OffscreenTarget& target, uint32_t width, ui
 
 void Device::write_buffer(const Buffer& buffer, uint64_t offset, std::span<const uint8_t> data) const {
     if (!valid() || !buffer.valid() || data.empty()) return;
-    if (offset + data.size() > buffer.size()) {
+    if (offset > buffer.size() || data.size() > buffer.size() - offset) {
         BAMBOO_WARN("gpu: write_buffer out of bounds (%llu + %zu > %llu)",
                     static_cast<unsigned long long>(offset), data.size(),
                     static_cast<unsigned long long>(buffer.size()));
